@@ -1,0 +1,8 @@
+@import "tailwindcss";
+/* Esto bloquea el scroll horizontal a nivel de toda la página */
+html, body, #root {
+  max-width: 100%;
+  overflow-x: hidden;
+  margin: 0;
+  padding: 0;
+}
