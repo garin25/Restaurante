@@ -12,5 +12,6 @@ public enum TipoIngrediente {
     LEGUMBRE,
     GRASA,
     CONDIMENTO,
-    PANIFICADO
+    PANIFICADO,
+    BEBIDA
 }

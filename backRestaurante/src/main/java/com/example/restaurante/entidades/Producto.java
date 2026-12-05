@@ -25,4 +25,8 @@ public class Producto {
     private Double tiempoDeCoccion;
     @Enumerated(EnumType.STRING)
     private TipoPlato tipoPlato;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "restaurante_id", nullable = true)
+    private Restaurante restaurante;
 }

@@ -5,34 +5,42 @@ import { useSearchParams } from 'react-router-dom';
 import type { SendPedido } from '../interfaces/send.pedido.interface';
 import type { Producto } from '../interfaces/producto.interface';
 import { CarruselNativo } from '../components/CarruselNativo';
+import { useAuth } from '../context/AuthContext';
 
 const Platos = () => {
+    const { user } = useAuth();
     const queryClient = useQueryClient();
     const [haciendoPedido, setHaciendoPedido] = useState(false);
     const [idPlatosSeleccionados, setIdPlatosSeleccionados] = useState<SendPedido[]>([]);
     const [searchParams] = useSearchParams();
 
-    const { data, isLoading } = useQuery({
-        queryKey: ['platos'],
+    const slug = searchParams.get('slug');
+    const tenantKey = user?.restauranteId ?? slug;
+
+   const { data, isLoading } = useQuery({
+        queryKey: ['platos', tenantKey],
+        enabled: !!tenantKey,
         queryFn: async () => {
-            const response = await api.get('/api/rest/platos');
+            // Si hay usuario logueado usa su token; si entró por QR público usa el slug
+            const endpoint = user?.restauranteId
+                ? '/api/rest/platos'
+                : `/api/rest/public/menu/${slug}`;
+            const response = await api.get(endpoint);
             return response.data;
         }
-    })
+    });
 
     const confirmarPedido = async () => {
         setHaciendoPedido(false);
-        const response = await api.post('/api/rest/pedido', { productoCantidad: idPlatosSeleccionados }
-        );
+        const response = await api.post('/api/rest/pedido', { productoCantidad: idPlatosSeleccionados });
         return response.data;
     };
 
     const mutationConfirmarPedido = useMutation({
         mutationFn: confirmarPedido,
         onSuccess: () => {
-            // Limpiar selección y refrescar caché
             setIdPlatosSeleccionados([]);
-            queryClient.invalidateQueries({ queryKey: ['pedidos'] });
+            queryClient.invalidateQueries({ queryKey: ['pedidos', user?.restauranteId] });
         },
         onError: (error) => {
             console.error("Error al confirmar:", error);

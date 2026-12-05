@@ -9,15 +9,10 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ServicioCamarero {
-
-    Optional<Pedido> getPedidoPorId(Long pedidoId);
-
-    Pedido entregarPedido(Long pedidoId);
-
+    Optional<Pedido> getPedidoPorIdYRestaurante(Long pedidoId, Long restauranteId);
+    Pedido entregarPedido(Long pedidoId, Long restauranteId);
     @Transactional
-    Pedido editarPedidoCompleto(Long pedidoId, PedidoEditDTO editDTO);
-
+    Pedido editarPedidoCompleto(Long pedidoId, PedidoEditDTO editDTO, Long restauranteId);
     void devolverStock(List<DetallePedido> detalles);
-
     void descontarStock(List<DetallePedido> detalles);
 }

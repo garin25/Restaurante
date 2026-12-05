@@ -28,8 +28,7 @@ const PedidoCard = ({ pedido}: Props) => {
        const mutationCocinarPedido = useMutation({
         mutationFn: cocinarPedido,
         onSuccess: () => {
-            // 3. Invalidar y refescar la lista de pedidos (caché)
-            queryClient.invalidateQueries({ queryKey: ['pedidos'] });
+            queryClient.invalidateQueries({ queryKey: ['pedidos', user?.restauranteId] });
         },
         onError: (error) => {
             console.error("Error al confirmar:", error);
@@ -39,8 +38,7 @@ const PedidoCard = ({ pedido}: Props) => {
      const mutationEntregarPedido = useMutation({
         mutationFn: entregarPedido,
         onSuccess: () => {
-            // 3. Invalidar y refescar la lista de pedidos (caché)
-            queryClient.invalidateQueries({ queryKey: ['pedidos'] });
+            queryClient.invalidateQueries({ queryKey: ['pedidos', user?.restauranteId] });
         },
         onError: (error) => {
             console.error("Error al confirmar:", error);
@@ -96,10 +94,10 @@ const estilosPorEstado:any = {
                 ))}
             </div>
 
-            {/* BOTONERA (Igual que antes) */}
+            {/* BOTONERA */}
             <div className="bg-slate-50 p-4 border-t border-slate-100 mt-auto">
                 <div className="grid gap-2">
-                    {user?.rolPrincipal === "ROLE_ADMIN" || user?.rolPrincipal === "ROLE_CAMARERO" && pedido.estado === "PENDIENTE" && (
+                    {(user?.rolPrincipal === "ROLE_ADMIN" || user?.rolPrincipal === "ROLE_CAMARERO") && pedido.estado === "PENDIENTE" && (
                         <button 
                             className="bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition-transform active:scale-95 flex justify-center items-center gap-2" 
                             onClick={() => mutationCocinarPedido.mutate()}
@@ -108,24 +106,23 @@ const estilosPorEstado:any = {
                         </button>
                     )} 
                     
-                    {/* ... (El resto de tus botones de entregar, agregar y editar) ... */}
-                     {user?.rolPrincipal === "ROLE_ADMIN" || user?.rolPrincipal === "ROLE_CAMARERO" && (
-                     <button 
+                    {(user?.rolPrincipal === "ROLE_ADMIN" || user?.rolPrincipal === "ROLE_CAMARERO") && (
+                        <button 
                             className="bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition-transform active:scale-95 flex justify-center items-center gap-2" 
                             onClick={() => handleEditarPedido(pedido.id)}
                         >
-                             Editar
+                            Editar
                         </button>
-                     )}
+                    )}
 
-                        {user?.rolPrincipal === "ROLE_ADMIN" || user?.rolPrincipal === "ROLE_COCINERO" && pedido.estado === "EN_COCINA" && (
+                    {(user?.rolPrincipal === "ROLE_ADMIN" || user?.rolPrincipal === "ROLE_COCINERO") && pedido.estado === "EN_COCINA" && (
                         <button 
                             className="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition-transform active:scale-95 flex justify-center items-center gap-2" 
                             onClick={() => mutationEntregarPedido.mutate()}
                         >
                             Llamar Camarero
                         </button>
-                        )}
+                    )}
                 </div>
             </div>
         </div>

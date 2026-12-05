@@ -1,40 +1,56 @@
-import { createContext, useContext, useState,type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 
-// Lo que nos devuelve el backend al hacer login
+// Lo que nos devuelve el backend al hacer login + el restauranteId extraído del JWT
 interface User {
     username: string;
     rolPrincipal: string;
     token: string;
+    restauranteId: number | null;
 }
 
 interface AuthContextType {
     user: User | null;
-    login: (userData: User) => void;
+    login: (userData: Omit<User, 'restauranteId'>) => void;
     logout: () => void;
 }
+
+// Función auxiliar para leer el claim 'restauranteId' del JWT sin instalar librerías extra
+const extraerRestauranteId = (token: string): number | null => {
+    try {
+        const base64Url = token.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const payload = JSON.parse(window.atob(base64));
+        return payload.restauranteId ?? null;
+    } catch {
+        return null;
+    }
+};
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-    
-    // Al cargar la app, revisamos si ya había un usuario guardado (por si el usuario apretó F5)
     const [user, setUser] = useState<User | null>(() => {
         const storedUser = localStorage.getItem('user');
         return storedUser ? JSON.parse(storedUser) : null;
     });
 
-    // Función que llamaremos cuando el backend nos responda el /login con éxito
-    const login = (userData: User) => {
-        setUser(userData);
-        localStorage.setItem('user', JSON.stringify(userData)); // Guardamos los datos
-        localStorage.setItem('token', userData.token); // Guardamos el token suelto para el interceptor
+    const login = (userData: Omit<User, 'restauranteId'>) => {
+        const restauranteId = extraerRestauranteId(userData.token);
+        const userConRestaurante: User = {
+            ...userData,
+            restauranteId,
+        };
+
+        setUser(userConRestaurante);
+        localStorage.setItem('user', JSON.stringify(userConRestaurante));
+        localStorage.setItem('token', userData.token);
     };
 
-    // Función para el botón de "Cerrar Sesión"
     const logout = () => {
         setUser(null);
         localStorage.removeItem('user');
         localStorage.removeItem('token');
+        
     };
 
     return (
@@ -44,9 +60,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     );
 };
 
-// Hook personalizado para usar el contexto fácilmente en cualquier componente
 export const useAuth = () => {
     const context = useContext(AuthContext);
-    if (!context) throw new Error("useAuth debe usarse dentro de un AuthProvider");
+    if (!context) throw new Error('useAuth debe usarse dentro de un AuthProvider');
     return context;
 };

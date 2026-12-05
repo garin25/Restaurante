@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 
 import { useForm, useFieldArray } from 'react-hook-form'; // <-- Importar useFieldArray
+import { useAuth } from '../context/AuthContext';
 
 // Sub-esquema para cada fila de la receta
 // 1. EL ESQUEMA DE VALIDACIÓN (Sin coerce)
@@ -30,6 +31,7 @@ const productoSchema = z.object({
 type ProductoFormData = z.infer<typeof productoSchema>;
 
 const FormPlato = () => {
+    const { user } = useAuth();
     const queryClient = useQueryClient();
 
     const {
@@ -52,8 +54,9 @@ const FormPlato = () => {
         name: "ingredientes" // Debe coincidir exactamente con el nombre en tu Zod schema
     });
 
-    const { data, isLoading, isError } = useQuery({
-        queryKey: ['recursos'],
+   const { data, isLoading, isError } = useQuery({
+        queryKey: ['recursos', user?.restauranteId],
+        enabled: !!user?.restauranteId,
         queryFn: async () => {
             const response = await api.get('/api/rest/recursos');
             return response.data;
@@ -61,15 +64,14 @@ const FormPlato = () => {
     });
 
     const crearPlatoMutation = useMutation({
-        // CAMBIO: Aceptamos un objeto genérico o definimos el DTO del backend
-        mutationFn: async (nuevoPlato: any) => {
+        mutationFn: async (nuevoPlato: ProductoFormData) => {
             const response = await api.post('/api/rest/platos', nuevoPlato);
             return response.data;
         },
         onSuccess: () => {
             alert("¡Plato creado con éxito!");
             reset();
-            queryClient.invalidateQueries({ queryKey: ['platos'] });
+            queryClient.invalidateQueries({ queryKey: ['platos', user?.restauranteId] });
         },
         onError: (error) => {
             console.error("Error al crear plato:", error);

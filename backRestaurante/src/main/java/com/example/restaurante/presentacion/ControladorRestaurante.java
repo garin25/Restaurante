@@ -26,38 +26,63 @@ public class ControladorRestaurante {
     @Autowired
     private ServicioLoginImpl servicioLogin;
 
+    // Método auxiliar para no repetir código y obtener siempre el restaurante real del token
+    private Usuario getUsuarioAutenticado(Authentication authentication) {
+        String username = authentication.getName();
+        return servicioLogin.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+    }
+
+    // --- ENDPOINT PÚBLICO (Para clientes sin login mediante QR) ---
+    @GetMapping("/public/menu/{slug}")
+    public ResponseEntity<?> getMenuPublico(@PathVariable String slug) {
+        return ResponseEntity.ok(servicioRestaurante.getPlatosPorSlug(slug));
+    }
+
+    // --- ENDPOINTS PRIVADOS (Aislados por el restaurante del usuario logueado) ---
+
     @GetMapping("/platos")
-    public ResponseEntity<?> getPlatos(){
-        return ResponseEntity.ok(servicioRestaurante.getPlatos());
+    public ResponseEntity<?> getPlatos(Authentication authentication) {
+        Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
+        return ResponseEntity.ok(servicioRestaurante.getPlatos(restauranteId));
     }
 
     @GetMapping("/recursos")
-    public ResponseEntity<?> getRecursos(){
-        return ResponseEntity.ok(servicioRestaurante.getRecursos());
+    public ResponseEntity<?> getRecursos(Authentication authentication) {
+        Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
+        return ResponseEntity.ok(servicioRestaurante.getRecursos(restauranteId));
     }
 
     @PostMapping("/ingredientes")
-    public ResponseEntity<?> crearIngrediente(@RequestBody @Valid CreateIngrediente ingrediente){
-        System.out.println("CREANDO INGREDIENTE------------------------------");
-        System.out.println("Tipo de Ingrediente:   " + ingrediente.getTipo());
-        return ResponseEntity.ok(servicioRestaurante.crearIngrediente(ingrediente));
+    public ResponseEntity<?> crearIngrediente(
+            @RequestBody @Valid CreateIngrediente ingrediente,
+            Authentication authentication) {
+        Usuario usuario = getUsuarioAutenticado(authentication);
+        return ResponseEntity.ok(servicioRestaurante.crearIngrediente(ingrediente, usuario.getRestaurante()));
     }
+
     @PostMapping("/platos")
-    public ResponseEntity<?> crearPlato(@RequestBody @Valid PlatoDTO plato){
-        return ResponseEntity.ok(servicioRestaurante.crearPlato(plato));
+    public ResponseEntity<?> crearPlato(
+            @RequestBody @Valid PlatoDTO plato,
+            Authentication authentication) {
+        Usuario usuario = getUsuarioAutenticado(authentication);
+        return ResponseEntity.ok(servicioRestaurante.crearPlato(plato, usuario.getRestaurante()));
     }
 
     @PostMapping("/pedido")
-    public ResponseEntity<?> hacerPedido(@RequestBody @Valid PedidoDTO pedidoDTO, Authentication authentication){
-        String username = authentication.getName();
-        Usuario usuarioLogueado = servicioLogin.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+    public ResponseEntity<?> hacerPedido(
+            @RequestBody @Valid PedidoDTO pedidoDTO,
+            Authentication authentication) {
+        Usuario usuarioLogueado = getUsuarioAutenticado(authentication);
+        Long restauranteId = usuarioLogueado.getRestaurante().getId();
 
         List<DetallePedido> pedido = new ArrayList<>();
-        for(SendPedidoDTO productoCantidad : pedidoDTO.getProductoCantidad()){
-            Producto producto = servicioRestaurante.getProductoPorId(productoCantidad.getIdProducto()).orElseThrow(
-                    () -> new RuntimeException("Plato no encontrado")
-            );
+        for (SendPedidoDTO productoCantidad : pedidoDTO.getProductoCantidad()) {
+            // Buscamos el plato verificando que pertenezca al mismo restaurante (evita IDOR)
+            Producto producto = servicioRestaurante
+                    .getProductoPorIdYRestaurante(productoCantidad.getIdProducto(), restauranteId)
+                    .orElseThrow(() -> new RuntimeException("Plato no encontrado en este restaurante"));
+
             DetallePedido detalle = new DetallePedido();
             detalle.setProducto(producto);
             detalle.setCantidad(productoCantidad.getCantidad());
@@ -65,60 +90,51 @@ public class ControladorRestaurante {
             pedido.add(detalle);
         }
 
-
-        return ResponseEntity.ok(servicioRestaurante.hacerPedido(pedido,usuarioLogueado));
+        return ResponseEntity.ok(
+                servicioRestaurante.hacerPedido(pedido, usuarioLogueado, usuarioLogueado.getRestaurante())
+        );
     }
 
     @GetMapping("/pedidos")
     public ResponseEntity<Page<Pedido>> obtenerPedidos(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-
-        // Ordenamos por ID descendente para que los más nuevos salgan primero
+            @RequestParam(defaultValue = "10") int size,
+            Authentication authentication) {
+        Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
         Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
-
-        // Devuelves la página desde tu servicio
-        return ResponseEntity.ok(servicioRestaurante.obtenerTodosLosPedidos(pageable));
+        return ResponseEntity.ok(servicioRestaurante.obtenerTodosLosPedidos(restauranteId, pageable));
     }
 
-
-
     @DeleteMapping("/pedido/{id}")
-    public ResponseEntity<Void> eliminarPedido(@PathVariable Long id){
-
-        servicioRestaurante.eliminarPedido(id);
-
-        // Si el código llega aquí sin lanzar excepciones, devolvemos 204 No Content
+    public ResponseEntity<Void> eliminarPedido(@PathVariable Long id, Authentication authentication) {
+        Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
+        servicioRestaurante.eliminarPedido(id, restauranteId);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/pedido/{id}")
-    public ResponseEntity<?> getPedidoPorId(@PathVariable Long id){
-        // Desempaquetamos el Optional. Si no existe, lanza el error y el Frontend se entera.
-        Pedido pedido = servicioRestaurante.getPedidoPorId(id)
+    public ResponseEntity<?> getPedidoPorId(@PathVariable Long id, Authentication authentication) {
+        Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
+        Pedido pedido = servicioRestaurante.getPedidoPorIdYRestaurante(id, restauranteId)
                 .orElseThrow(() -> new RuntimeException("El pedido con ID " + id + " no existe"));
-
         return ResponseEntity.ok(pedido);
     }
 
     @GetMapping("/ingredientes/bajostock")
-    public ResponseEntity<?> encontrarIngredientesParaReponer(){
-        List<Ingrediente>ingredientes = servicioRestaurante.encontrarIngredientesParaReponer();
-
-        return ResponseEntity.ok(ingredientes);
+    public ResponseEntity<?> encontrarIngredientesParaReponer(Authentication authentication) {
+        Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
+        return ResponseEntity.ok(servicioRestaurante.encontrarIngredientesParaReponer(restauranteId));
     }
 
     @GetMapping("/productos/masvendidos")
-    public ResponseEntity<?> encontrarLos3ProductosMasVendidos(){
-        List<Producto>productos = servicioRestaurante.encontrarLos3ProductosMasVendidos();
-
-        return ResponseEntity.ok(productos);
+    public ResponseEntity<?> encontrarLos3ProductosMasVendidos(Authentication authentication) {
+        Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
+        return ResponseEntity.ok(servicioRestaurante.encontrarLos3ProductosMasVendidos(restauranteId));
     }
 
     @GetMapping("/productos/menosvendidos")
-    public ResponseEntity<?> encontrarLos3ProductosMenosVendidos(){
-        List<Producto>productos = servicioRestaurante.encontrarLos3ProductosMenosVendidos();
-
-        return ResponseEntity.ok(productos);
+    public ResponseEntity<?> encontrarLos3ProductosMenosVendidos(Authentication authentication) {
+        Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
+        return ResponseEntity.ok(servicioRestaurante.encontrarLos3ProductosMenosVendidos(restauranteId));
     }
 }

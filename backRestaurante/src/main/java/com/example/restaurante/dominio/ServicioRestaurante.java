@@ -12,35 +12,37 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ServicioRestaurante {
-    List<Producto> getPlatos();
+    List<Producto> getPlatos(Long restauranteId);
+
+    List<Producto> getPlatosPorSlug(String slug);
 
     @Transactional
-    Pedido hacerPedido(List<DetallePedido> pedidoFront, Usuario usuario);
+    Pedido hacerPedido(List<DetallePedido> pedidoFront, Usuario usuario, Restaurante restaurante);
 
     double calcularPrecioFinal(List<DetallePedido> productos);
 
-    boolean hayStockPara(List<ProductoIngrediente> ingredientes);
+    boolean hayStockPara(List<ProductoIngrediente> ingredientes , int cantidadPlatos);
 
-    void descontarStock(List<ProductoIngrediente> ingredientes);
+    void descontarStock(List<ProductoIngrediente> ingredientes , int cantidadPlatos);
 
-    Page<Pedido> obtenerTodosLosPedidos(Pageable pageable);
+    Page<Pedido> obtenerTodosLosPedidos(Long restauranteId, Pageable pageable);
 
-    Producto crearPlato(PlatoDTO plato);
+    Producto crearPlato(PlatoDTO plato, Restaurante restaurante);
 
-    RecursosDTO getRecursos();
+    RecursosDTO getRecursos(Long restauranteId);
 
-    Ingrediente crearIngrediente(CreateIngrediente ingrediente);
+    Ingrediente crearIngrediente(CreateIngrediente ingrediente, Restaurante restaurante);
 
-    Optional<Producto> getProductoPorId(Long id);
+    Optional<Producto> getProductoPorIdYRestaurante(Long id, Long restauranteId);
 
-    Optional<Pedido> getPedidoPorId(Long id);
+    Optional<Pedido> getPedidoPorIdYRestaurante(Long id, Long restauranteId);
 
     @Transactional
-    void eliminarPedido(Long id);
+    void eliminarPedido(Long id, Long restauranteId);
 
-    List<Ingrediente> encontrarIngredientesParaReponer();
+    List<Ingrediente> encontrarIngredientesParaReponer(Long restauranteId);
 
-    List<Producto> encontrarLos3ProductosMasVendidos();
+    List<Producto> encontrarLos3ProductosMasVendidos(Long restauranteId);
 
-    List<Producto> encontrarLos3ProductosMenosVendidos();
+    List<Producto> encontrarLos3ProductosMenosVendidos(Long restauranteId);
 }

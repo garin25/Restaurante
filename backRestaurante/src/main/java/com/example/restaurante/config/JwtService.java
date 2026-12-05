@@ -1,4 +1,5 @@
 package com.example.restaurante.config;
+import com.example.restaurante.entidades.Usuario;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
@@ -20,8 +21,17 @@ public class JwtService {
     @Value("${jwt.secret.key}")
     private String SECRET_KEY;
     // 1. FABRICAR EL TOKEN
-    public String getToken(UserDetails usuario) {
-        return getToken(new HashMap<>(), usuario);
+    public String getToken(UserDetails userDetails) {
+        Map<String, Object> extraClaims = new HashMap<>();
+        if (userDetails instanceof Usuario usuario && usuario.getRestaurante() != null) {
+            extraClaims.put("restauranteId", usuario.getRestaurante().getId());
+        }
+        return getToken(extraClaims, userDetails);
+    }
+
+    // 2. EXTRAER RESTAURANTE ID DEL TOKEN
+    public Long getRestauranteIdFromToken(String token) {
+        return getClaim(token, claims -> claims.get("restauranteId", Long.class));
     }
 
     private String getToken(Map<String, Object> extraClaims, UserDetails usuario) {
@@ -33,6 +43,8 @@ public class JwtService {
                 .signWith(getKey()) // Lo firmamos con nuestra llave secreta
                 .compact();
     }
+
+
 
     // 2. LEER EL TOKEN (Obtener el usuario)
     public String getUsernameFromToken(String token) {

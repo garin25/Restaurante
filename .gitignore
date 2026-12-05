@@ -1,0 +1,16 @@
+# Frontend (React / Vite)
+node_modules/
+dist/
+.env
+.env.local
+
+# Backend (Spring Boot / Maven)
+target/
+*.jar
+*.war
+
+# IDEs y OS
+.idea/
+.vscode/
+*.iml
+.DS_Store

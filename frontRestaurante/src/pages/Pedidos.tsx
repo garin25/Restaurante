@@ -19,7 +19,7 @@ const Pedidos = () => {
         threshold: 0.1, // Se activa cuando el sensor es 10% visible
     });
 
-    // 2. Cambiamos useQuery por useInfiniteQuery
+    // 2. Cambiamos useQuery por useInfiniteQuery (aislando la queryKey por restauranteId)
     const {
         data,
         isLoading,
@@ -27,20 +27,17 @@ const Pedidos = () => {
         hasNextPage,
         isFetchingNextPage
     } = useInfiniteQuery({
-        queryKey: ['pedidos'],
-        // pageParam arranca en 0 (la primera página de Spring Boot)
+        queryKey: ['pedidos', user?.restauranteId],
+        enabled: !!user?.restauranteId, // No dispara la petición hasta tener el restauranteId
         queryFn: async ({ pageParam = 0 }) => {
             const res = await api.get(`/api/rest/pedidos?page=${pageParam}&size=10`);
-            return res.data; 
+            return res.data;
         },
-        // TanStack nos pide que le enseñemos a calcular cuál es la siguiente página
         getNextPageParam: (lastPage, allPages) => {
-            // Spring Boot manda "last: true" cuando ya no hay más datos
             if (lastPage.last) {
-                return undefined; // Ya no hay más páginas
+                return undefined;
             }
-            // Si hay más, la siguiente página es el número total de páginas que ya cargamos
-            return allPages.length; 
+            return allPages.length;
         },
         initialPageParam: 0,
     });
@@ -53,89 +50,101 @@ const Pedidos = () => {
     }, [inView, hasNextPage, fetchNextPage]);
 
     const baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080';
-   useEffect(() => {
-    const stompClient = new Client({
-        webSocketFactory: () => new SockJS(`${baseUrl}/ws-restaurante`),
 
-        onConnect: () => {
-            console.log('🔌 Conectado al canal de Pedidos (Modo Infinite Scroll)');
+    useEffect(() => {
+        if (!user?.restauranteId) return;
 
-            stompClient.subscribe('/topic/pedidos', (mensaje) => {
-                const pedidoActualizado: Pedido = JSON.parse(mensaje.body);
+        const queryKeyActual = ['pedidos', user.restauranteId];
 
-                // 1. Obtenemos la caché (que ahora es de tipo InfiniteData)
-                const cacheInfinita = queryClient.getQueryData<any>(['pedidos']);
+        const stompClient = new Client({
+            webSocketFactory: () => new SockJS(`${baseUrl}/ws-restaurante`),
 
-                // 2. Buscamos el pedido anterior aplanando todas las páginas que el usuario cargó
-                const todosLosPedidosCargados = cacheInfinita?.pages.flatMap((page: any) => page.content) || [];
-                const pedidoAnterior = todosLosPedidosCargados.find((p: Pedido) => p.id === pedidoActualizado.id);
+            onConnect: () => {
+                console.log(`🔌 Conectado al canal del Restaurante #${user.restauranteId}`);
 
-                // --- LÓGICA DE NOTIFICACIONES ---
-                const sonido = new Audio('./media/notification.mp3');
-                sonido.play().catch(e => console.log("El navegador bloqueó el audio inicial"));
+                stompClient.subscribe(`/topic/restaurante/${user.restauranteId}/pedidos`, (mensaje) => {
 
-                if (!pedidoAnterior) {
-                    toast.success(`¡Nuevo pedido #${pedidoActualizado.id} recibido!`, { icon: '🔔' });
-                } else if (pedidoAnterior.estado !== pedidoActualizado.estado) {
-                    const estadoLegible = pedidoActualizado.estado.replace('_', ' ');
-                    toast(`Pedido #${pedidoActualizado.id}: ${estadoLegible}`, {
-                        icon: '🔄',
-                        style: { borderRadius: '10px', background: '#333', color: '#fff' }
-                    });
-                }
-
-                // --- ACTUALIZACIÓN DE LA CACHÉ INFINITA ---
-                queryClient.setQueryData(['pedidos'], (oldData: any) => {
-                    if (!oldData) return oldData;
-
-                    const pedidoExisteEnCache = oldData.pages.some((page: any) => 
-                        page.content.some((p: Pedido) => p.id === pedidoActualizado.id)
-                    );
-
-                    if (pedidoExisteEnCache) {
-                        // CASO A: El pedido ya está en alguna de las páginas cargadas -> LO ACTUALIZAMOS
-                        return {
-                            ...oldData,
-                            pages: oldData.pages.map((page: any) => ({
-                                ...page,
-                                content: page.content.map((p: Pedido) =>
-                                    p.id === pedidoActualizado.id ? pedidoActualizado : p
-                                )
-                            }))
-                        };
-                    } else {
-                        // CASO B: Es un pedido nuevo -> LO AGREGAMOS AL PRINCIPIO DE LA PRIMERA PÁGINA
-                        // Esto asegura que el cocinero vea lo más nuevo arriba de todo al instante
-                        const nuevasPaginas = [...oldData.pages];
-                        nuevasPaginas[0] = {
-                            ...nuevasPaginas[0],
-                            content: [pedidoActualizado, ...nuevasPaginas[0].content]
-                        };
-
-                        return {
-                            ...oldData,
-                            pages: nuevasPaginas
-                        };
+                    const pedidoActualizado: Pedido = JSON.parse(mensaje.body);
+                    if (
+                        user.rolPrincipal === 'ROLE_CLIENTE' &&
+                        pedidoActualizado.usuario?.username &&
+                        pedidoActualizado.usuario.username !== user.username
+                    ) {
+                        return;
                     }
+                    const cacheInfinita = queryClient.getQueryData<any>(queryKeyActual);
+                    const todosLosPedidosCargados = cacheInfinita?.pages.flatMap((page: any) => page.content) || [];
+                    const pedidoAnterior = todosLosPedidosCargados.find((p: Pedido) => p.id === pedidoActualizado.id);
+
+                    // --- LÓGICA DE NOTIFICACIONES ---
+                    const sonido = new Audio('./media/notification.mp3');
+                    sonido.play().catch(() => console.log("El navegador bloqueó el audio inicial"));
+
+                    if (!pedidoAnterior) {
+                        toast.success(`¡Nuevo pedido #${pedidoActualizado.id} recibido!`, { icon: '🔔' });
+                    } else if (pedidoAnterior.estado !== pedidoActualizado.estado) {
+                        const estadoLegible = pedidoActualizado.estado.replace('_', ' ');
+                        toast(`Pedido #${pedidoActualizado.id}: ${estadoLegible}`, {
+                            icon: '🔄',
+                            style: { borderRadius: '10px', background: '#333', color: '#fff' }
+                        });
+                    } else {
+                        // Se disparó porque el camarero editó los platos/cantidades del pedido
+                        toast(`¡Atención! Pedido #${pedidoActualizado.id} modificado`, {
+                            icon: '✏️',
+                            style: { borderRadius: '10px', background: '#b45309', color: '#fff' }
+                        });
+                    }
+
+                    // --- ACTUALIZACIÓN DE LA CACHÉ INFINITA ---
+                    queryClient.setQueryData(queryKeyActual, (oldData: any) => {
+                        if (!oldData) return oldData;
+
+                        const pedidoExisteEnCache = oldData.pages.some((page: any) =>
+                            page.content.some((p: Pedido) => p.id === pedidoActualizado.id)
+                        );
+
+                        if (pedidoExisteEnCache) {
+                            return {
+                                ...oldData,
+                                pages: oldData.pages.map((page: any) => ({
+                                    ...page,
+                                    content: page.content.map((p: Pedido) =>
+                                        p.id === pedidoActualizado.id ? pedidoActualizado : p
+                                    )
+                                }))
+                            };
+                        } else {
+                            const nuevasPaginas = [...oldData.pages];
+                            nuevasPaginas[0] = {
+                                ...nuevasPaginas[0],
+                                content: [pedidoActualizado, ...nuevasPaginas[0].content]
+                            };
+
+                            return {
+                                ...oldData,
+                                pages: nuevasPaginas
+                            };
+                        }
+                    });
                 });
-            });
-        },
-        onStompError: (frame) => console.error('❌ Error de STOMP:', frame),
-    });
+            },
+            onStompError: (frame) => console.error('❌ Error de STOMP:', frame),
+        });
 
-    stompClient.activate();
+        stompClient.activate();
 
-    return () => {
-        if (stompClient.active) stompClient.deactivate();
-    };
-}, [queryClient]);
+        return () => {
+            if (stompClient.active) stompClient.deactivate();
+        };
+    }, [queryClient, user?.restauranteId, baseUrl]);
 
     return (
         <div className="p-4 md:p-6 flex flex-col h-full">
             <h1 className='text-2xl font-bold mb-6 text-slate-800'>
                 {user?.rolPrincipal === "ROLE_CLIENTE" ? 'Mis Pedidos' : 'Panel de Comandas'}
             </h1>
-            
+
             {isLoading && <p>Cargando primeros pedidos...</p>}
 
             {data && (
@@ -146,7 +155,7 @@ const Pedidos = () => {
                     {data.pages.map((page, i) => (
                         <div key={i} className="contents"> {/* contents evita que el div rompa la grilla */}
                             {page.content.map((pedido: Pedido) => (
-                                user?.rolPrincipal === "ROLE_CLIENTE" ? 
+                                user?.rolPrincipal === "ROLE_CLIENTE" ?
                                     <PedidoClienteCard key={pedido.id} pedido={pedido} /> :
                                     <PedidoCard key={pedido.id} pedido={pedido} />
                             ))}

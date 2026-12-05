@@ -20,4 +20,8 @@ public class Ingrediente {
     private long stockActual;
     @Max(value = 100, message = "El porcentaje no puede ser mayor a 100")
     private byte porcentajeDisponibleUltimaUnidad = 100; // por defecto 100 =  lleno
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "restaurante_id", nullable = true)
+    private Restaurante restaurante;
 }

@@ -30,6 +30,12 @@ public class Usuario implements UserDetails {
     @Column(name = "rol")
     private Set<RolNombre> roles = new HashSet<>();
 
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "restaurante_id", nullable = true)
+    private Restaurante restaurante;
+
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         // Recorremos tu Set de roles y los convertimos al formato de Spring

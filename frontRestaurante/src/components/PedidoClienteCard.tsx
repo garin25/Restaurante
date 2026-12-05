@@ -2,25 +2,27 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from "../api/axiosConfig";
 import type { Pedido } from "../interfaces/pedido.interface";
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 interface Props {
     pedido: Pedido,
 }
 export const PedidoClienteCard = ({ pedido }: Props) => {
+    const { user } = useAuth();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const cancelarPedido = async () => {
+
+   const cancelarPedido = async () => {
         const response = await api.delete(`/api/rest/pedido/${pedido.id}`);
         return response.data;
     }
-    const mutationCancelarPedido = useMutation({
+   const mutationCancelarPedido = useMutation({
         mutationFn: cancelarPedido,
         onSuccess: () => {
-            // 3. Invalidar y refescar la lista de pedidos (caché)
-            queryClient.invalidateQueries({ queryKey: ['pedidos'] });
+            queryClient.invalidateQueries({ queryKey: ['pedidos', user?.restauranteId] });
         },
         onError: (error) => {
-            console.error("Error al confirmar:", error);
+            console.error("Error al cancelar:", error);
         }
     });
     // Un pequeño diccionario visual para que el estado se vea bonito para el cliente

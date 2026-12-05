@@ -1,33 +1,40 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/axiosConfig';
 import type { DetallePedido } from '../interfaces/detallePedido.interface';
 import type { Producto } from '../interfaces/producto.interface';
 import type { SendPedido } from '../interfaces/send.pedido.interface';
 import { CarruselNativo } from '../components/CarruselNativo';
 import toast from 'react-hot-toast';
+import { useAuth } from '../context/AuthContext';
 
 export const EditarPedido = () => {
+    const { user } = useAuth();
+    const queryClient = useQueryClient();
+    const { id } = useParams(); // Sacamos el ID de la URL
 
-    const { data: productos, isLoading: isLoadingProductos } = useQuery({
-        queryKey: ['platos'],
+
+  const { data: productos, isLoading: isLoadingProductos } = useQuery({
+        queryKey: ['platos', user?.restauranteId],
+        enabled: !!user?.restauranteId,
         queryFn: async () => {
             const response = await api.get('/api/rest/platos');
             return response.data;
         }
-    })
-    const { id } = useParams(); // Sacamos el ID de la URL
+    });
+    
 
-    const buscarPedidoPorId = async (id: number) => {
-        const res = await api.get('/api/rest/pedido/' + id);
+   const buscarPedidoPorId = async (pedidoId: number) => {
+        const res = await api.get('/api/rest/pedido/' + pedidoId);
         return res.data;
     };
 
 
-    // 1. Buscamos el pedido original (Caché + BBDD)
+    // 1. Buscamos el pedido original aislado por restauranteId
     const { data: pedidoOriginal, isLoading } = useQuery({
-        queryKey: ['pedido', id],
+        queryKey: ['pedido', user?.restauranteId, id],
+        enabled: !!user?.restauranteId && !!id,
         queryFn: () => buscarPedidoPorId(Number(id)),
     });
 
@@ -70,12 +77,13 @@ const guardarCambios = async () => {
     //si se edito bien lanzar una notificacion de exito, si no se edito lanzar una notificacion de error
     try {
         await api.put(`/api/camarero/editar/pedido/${id}`, payloadFinal);
+        queryClient.invalidateQueries({ queryKey: ['pedido', user?.restauranteId, id] });
+        queryClient.invalidateQueries({ queryKey: ['pedidos', user?.restauranteId] });
         toast.success("Pedido editado con éxito", {
             duration: 4000,
             icon: '✅',
         });
-    }
-    catch (error) {
+    } catch (error) {
         toast.error("Error al editar el pedido", {
             duration: 4000,
             icon: '❌',

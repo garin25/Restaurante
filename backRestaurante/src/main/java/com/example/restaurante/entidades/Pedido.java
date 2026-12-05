@@ -25,6 +25,11 @@ public class Pedido {
     private List<DetallePedido> detalles = new ArrayList<>();
     private LocalDateTime fecha;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "restaurante_id", nullable = true)
+    private Restaurante restaurante;
+
+
     @PrePersist
     protected void onCreate() {
         this.fecha = LocalDateTime.now();

@@ -3,6 +3,7 @@ import { api } from '../api/axiosConfig';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useForm} from 'react-hook-form'; 
+import { useAuth } from '../context/AuthContext';
 
 const ingredienteSchema = z.object({
     nombre: z.string().min(2, 'El nombre debe tener al menos 2 letras'),
@@ -14,6 +15,7 @@ const ingredienteSchema = z.object({
 type IngredienteFormData = z.infer<typeof ingredienteSchema>;
 
 const FormIngrediente = () => {
+    const { user } = useAuth();
     const queryClient = useQueryClient();
 
     const {
@@ -28,7 +30,8 @@ const FormIngrediente = () => {
     
 
     const { data, isLoading, isError } = useQuery({
-        queryKey: ['recursos'],
+        queryKey: ['recursos', user?.restauranteId],
+        enabled: !!user?.restauranteId,
         queryFn: async () => {
             const response = await api.get('/api/rest/recursos');
             return response.data;
@@ -36,22 +39,23 @@ const FormIngrediente = () => {
     });
 
     const crearIngredienteMutation = useMutation({
-        // CAMBIO: Aceptamos un objeto genérico o definimos el DTO del backend
-        mutationFn: async (nuevoIngrediente: any) => {
+        mutationFn: async (nuevoIngrediente: IngredienteFormData) => {
             const response = await api.post('/api/rest/ingredientes', nuevoIngrediente);
             return response.data;
         },
         onSuccess: () => {
             alert("Ingrediente creado con éxito!");
             reset();
-            queryClient.invalidateQueries({ queryKey: ['ingredientes'] });
+            // Invalidamos 'recursos' (que alimenta el select de FormPlato) y 'ingredientes' (para alertas de bajo stock)
+            queryClient.invalidateQueries({ queryKey: ['recursos', user?.restauranteId] });
+            queryClient.invalidateQueries({ queryKey: ['ingredientes', user?.restauranteId] });
         },
         onError: (error) => {
             console.error("Error al crear ingrediente:", error);
             alert("Hubo un error al crear el ingrediente");
         }
     });
-
+    
     const onSubmit = (formData: IngredienteFormData) => {
         // Si la ejecución llega aquí, Zod ya garantizó que los datos son perfectos.
         crearIngredienteMutation.mutate(formData);

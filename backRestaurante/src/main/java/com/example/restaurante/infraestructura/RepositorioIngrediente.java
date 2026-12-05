@@ -5,20 +5,27 @@ import com.example.restaurante.entidades.Ingrediente;
 import com.example.restaurante.entidades.Producto;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
-public interface RepositorioIngrediente  extends JpaRepository<Ingrediente,Long> {
-    Ingrediente findByNombre(String nombre);
+public interface RepositorioIngrediente extends JpaRepository<Ingrediente, Long> {
+    // Un restaurante puede tener "Harina" sin chocar con la "Harina" de otro local
+    Optional<Ingrediente> findByNombreAndRestauranteId(String nombre, Long restauranteId);
 
-    @Query("SELECT new com.example.restaurante.dto.DtoIngrediente(i.id, i.nombre) FROM Ingrediente i")
-    List<DtoIngrediente> obtenerIngredientesOptimizados();
+    List<Ingrediente> findByRestauranteId(Long restauranteId);
 
-    // "Tráeme todos los ingredientes donde su stock actual sea menor o igual a su stock mínimo"
-    @Query("SELECT i FROM Ingrediente i WHERE i.stockActual <= i.stockMinimo")
-    List<Ingrediente> encontrarIngredientesParaReponer();
+    @Query("SELECT new com.example.restaurante.dto.DtoIngrediente(i.id, i.nombre) " +
+            "FROM Ingrediente i " +
+            "WHERE i.restaurante.id = :restauranteId")
+    List<DtoIngrediente> obtenerIngredientesOptimizados(@Param("restauranteId") Long restauranteId);
 
+    @Query("SELECT i FROM Ingrediente i " +
+            "WHERE i.restaurante.id = :restauranteId AND i.stockActual <= i.stockMinimo")
+    List<Ingrediente> encontrarIngredientesParaReponer(@Param("restauranteId") Long restauranteId);
 
+    Optional<Ingrediente> findByIdAndRestauranteId(Long id, Long restauranteId);
 }

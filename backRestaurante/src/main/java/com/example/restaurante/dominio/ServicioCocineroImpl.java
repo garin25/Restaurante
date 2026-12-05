@@ -21,21 +21,26 @@ public class ServicioCocineroImpl implements ServicioCocinero {
     @Autowired
     private SimpMessagingTemplate messagingTemplate;
 
-   
+    @Override
+    public Optional<Pedido> getPedidoPorIdYRestaurante(Long pedidoId, Long restauranteId) {
+        return repositorioPedido.findByIdAndRestauranteId(pedidoId, restauranteId);
+    }
 
-    public Optional<Pedido> getPedidoPorId(Long pedidoId) {return repositorioPedido.findById(pedidoId);}
-
-    public  Pedido colocarPedidoEnCocina(Long pedidoId) {
-        Pedido pedido = getPedidoPorId(pedidoId).orElseThrow(
+    @Override
+    public Pedido colocarPedidoEnCocina(Long pedidoId, Long restauranteId) {
+        Pedido pedido = getPedidoPorIdYRestaurante(pedidoId, restauranteId).orElseThrow(
                 () -> new RecursoNoEncontradoException("Pedido", pedidoId)
         );
-        if(!pedido.getEstado().equals(EstadoPedido.PENDIENTE)){
+        if (!pedido.getEstado().equals(EstadoPedido.PENDIENTE)) {
             throw new IllegalStateException("Para colocar el pedido en cocina debe estar en estado PENDIENTE");
         }
         pedido.setEstado(EstadoPedido.EN_COCINA);
 
         Pedido pedidoActualizado = repositorioPedido.save(pedido);
-        messagingTemplate.convertAndSend("/topic/pedidos", pedidoActualizado);
+        messagingTemplate.convertAndSend(
+                "/topic/restaurante/" + restauranteId + "/pedidos",
+                pedidoActualizado
+        );
         return pedidoActualizado;
     }
 }

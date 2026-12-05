@@ -7,7 +7,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
+import java.util.Optional;
 
-public interface RepositorioPedido extends JpaRepository<Pedido,Long> {
-    Page<Pedido> findAll(Pageable pageable);
+public interface RepositorioPedido extends JpaRepository<Pedido, Long> {
+    Page<Pedido> findByRestauranteId(Long restauranteId, Pageable pageable);
+
+    // Útil para buscar un pedido verificando que pertenezca al restaurante
+    Optional<Pedido> findByIdAndRestauranteId(Long id, Long restauranteId);
 }

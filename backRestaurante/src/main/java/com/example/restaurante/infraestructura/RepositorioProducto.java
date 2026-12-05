@@ -5,22 +5,28 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
-public interface RepositorioProducto extends JpaRepository<Producto,Long> {
+public interface RepositorioProducto extends JpaRepository<Producto, Long> {
 
+    List<Producto> findByRestauranteId(Long restauranteId);
 
-    // Fíjate que el SELECT pide la entidad "p" entera, no campos sueltos.
-// Y usamos el objeto "DetallePedido" para hacer el JOIN hacia su producto.
+    Optional<Producto> findByIdAndRestauranteId(Long id, Long restauranteId);
+
     @Query("SELECT p " +
             "FROM DetallePedido dp JOIN dp.producto p " +
+            "WHERE p.restaurante.id = :restauranteId " +
             "GROUP BY p " +
             "ORDER BY SUM(dp.cantidad) DESC")
-    List<Producto> encontrarProductosMasVendidos(Pageable pageable);
+    List<Producto> encontrarProductosMasVendidos(@Param("restauranteId") Long restauranteId, Pageable pageable);
+
     @Query("SELECT p " +
             "FROM DetallePedido dp JOIN dp.producto p " +
+            "WHERE p.restaurante.id = :restauranteId " +
             "GROUP BY p " +
-            "ORDER BY SUM(dp.cantidad)")
-    List<Producto> encontrarProductosMenosVendidos(Pageable pageable);
+            "ORDER BY SUM(dp.cantidad) ASC")
+    List<Producto> encontrarProductosMenosVendidos(@Param("restauranteId") Long restauranteId, Pageable pageable);
 }
