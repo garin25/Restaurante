@@ -16,6 +16,9 @@ public class DetallePedido {
     private Byte cantidad;
     private Double subtotal;
 
+    @Column(nullable = true, length = 500)
+    private String observaciones;
+
     // Relación de vuelta hacia el Pedido (Muchos detalles pertenecen a UN pedido)
     @ManyToOne
     @JoinColumn(name = "pedido_id")

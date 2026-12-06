@@ -97,7 +97,14 @@ const PedidoCard = ({ pedido}: Props) => {
             
             {/* 3. APLICAMOS EL COLOR DINÁMICO AQUÍ */}
             <div className={`${colorCabecera} px-5 py-3 flex justify-between items-center transition-colors duration-300`}>
-                <span className="text-xl font-black tracking-wider">PEDIDO #{pedido.id}</span>
+                <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xl font-black tracking-wider">PEDIDO #{pedido.id}</span>
+                    {pedido.numeroMesa != null && (
+                        <span className="bg-white/25 px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wide">
+                            Mesa #{pedido.numeroMesa}
+                        </span>
+                    )}
+                </div>
                 <span className="bg-white/25 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest shadow-sm">
                     {pedido.estado}
                 </span>

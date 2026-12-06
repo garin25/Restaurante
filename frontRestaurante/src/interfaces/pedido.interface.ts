@@ -13,6 +13,8 @@ export interface Pedido {
     detalles: DetallePedido[];
     precioFinal: number;
     fecha: string;
+    numeroMesa?: number | null;
+    sesionMesaId?: string | null;
     usuario?: {
         id?: number;
         username: string;

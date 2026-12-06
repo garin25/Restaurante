@@ -3,6 +3,7 @@ import Platos from './pages/Platos';
 import Pedidos from './pages/Pedidos';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import CartaQR from './pages/CartaQR';
 import MainLayout from './layouts/MainLayout'; // <-- Importa tu Layout
 import ProtectedRoute from './components/ProtectedRoute';
 import Recursos from './pages/Recursos';
@@ -16,6 +17,10 @@ export const router = createBrowserRouter([
   {
     path: '/register',
     element: <Register />,
+  },
+  {
+    path: '/carta/:restauranteId',
+    element: <CartaQR />,
   },
   {
     // 🛡️ Primero protegemos TODO este grupo

@@ -14,4 +14,6 @@ public interface RepositorioPedido extends JpaRepository<Pedido, Long> {
 
     // Útil para buscar un pedido verificando que pertenezca al restaurante
     Optional<Pedido> findByIdAndRestauranteId(Long id, Long restauranteId);
+
+    List<Pedido> findByRestauranteIdAndSesionMesaIdOrderByFechaDescIdDesc(Long restauranteId, String sesionMesaId);
 }

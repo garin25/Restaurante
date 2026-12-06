@@ -1,0 +1,452 @@
+import { useEffect, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Client } from '@stomp/stompjs';
+import SockJS from 'sockjs-client';
+import toast from 'react-hot-toast';
+import { Minus, Plus, ShoppingBag, UtensilsCrossed, X } from 'lucide-react';
+import { api } from '../api/axiosConfig';
+import type { Categoria, Producto } from '../interfaces/producto.interface';
+import type { Pedido } from '../interfaces/pedido.interface';
+import { extraerMensajeError } from '../utils/errorMessage';
+
+interface CartaPublicaResponse {
+    nombreRestaurante: string;
+    categorias: Categoria[];
+    productos: Producto[];
+}
+
+interface ItemCarrito {
+    producto: Producto;
+    cantidad: number;
+    observaciones: string;
+}
+
+function obtenerOSesionMesaId(storageKey: string): string {
+    const existente = sessionStorage.getItem(storageKey);
+    if (existente) return existente;
+
+    const nuevoId =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `mesa-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+    sessionStorage.setItem(storageKey, nuevoId);
+    return nuevoId;
+}
+
+const ESTADOS_COMENSAL: Record<string, { label: string; clase: string }> = {
+    PENDIENTE: { label: 'Recibido', clase: 'bg-amber-100 text-amber-800' },
+    EN_COCINA: { label: 'En cocina', clase: 'bg-blue-100 text-blue-800' },
+    LISTO: { label: 'Listo para entregar', clase: 'bg-emerald-100 text-emerald-800' },
+    ENTREGADO: { label: 'Entregado', clase: 'bg-green-100 text-green-800' },
+};
+
+const CartaQR = () => {
+    const { restauranteId } = useParams();
+    const [searchParams] = useSearchParams();
+    const queryClient = useQueryClient();
+
+    const mesaParam = Number(searchParams.get('mesa'));
+    const numeroMesa = Number.isFinite(mesaParam) && mesaParam > 0 ? mesaParam : 1;
+
+    const [sesionMesaId] = useState(() =>
+        obtenerOSesionMesaId(`carta_qr_sesion_${restauranteId ?? '0'}_mesa_${numeroMesa}`)
+    );
+
+    const [categoriaSeleccionada, setCategoriaSeleccionada] = useState<number | 'TODAS'>('TODAS');
+    const [carrito, setCarrito] = useState<ItemCarrito[]>([]);
+    const [mostrarCarrito, setMostrarCarrito] = useState(false);
+
+    const { data: carta, isLoading, isError } = useQuery<CartaPublicaResponse>({
+        queryKey: ['carta-publica', restauranteId],
+        enabled: !!restauranteId,
+        queryFn: async () => {
+            const res = await api.get(`/api/public/restaurantes/${restauranteId}/carta`);
+            return res.data;
+        },
+    });
+
+    const { data: pedidosMesa = [] } = useQuery<Pedido[]>({
+        queryKey: ['pedidos-mesa', restauranteId, sesionMesaId],
+        enabled: !!restauranteId && !!sesionMesaId,
+        queryFn: async () => {
+            const res = await api.get(
+                `/api/public/restaurantes/${restauranteId}/mesas/${sesionMesaId}/pedidos`
+            );
+            return res.data;
+        },
+    });
+
+    const baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080';
+
+    useEffect(() => {
+        if (!restauranteId || !sesionMesaId) return;
+
+        const queryKey = ['pedidos-mesa', restauranteId, sesionMesaId];
+        const stompClient = new Client({
+            webSocketFactory: () => new SockJS(`${baseUrl}/ws-restaurante`),
+            onConnect: () => {
+                stompClient.subscribe(`/topic/restaurante/${restauranteId}/pedidos`, (mensaje) => {
+                    const pedidoActualizado: Pedido = JSON.parse(mensaje.body);
+                    if (pedidoActualizado.sesionMesaId !== sesionMesaId) {
+                        return;
+                    }
+
+                    queryClient.setQueryData<Pedido[]>(queryKey, (prev = []) => {
+                        const existe = prev.some((p) => p.id === pedidoActualizado.id);
+                        if (existe) {
+                            return prev.map((p) => (p.id === pedidoActualizado.id ? pedidoActualizado : p));
+                        }
+                        return [pedidoActualizado, ...prev];
+                    });
+
+                    const infoEstado = ESTADOS_COMENSAL[pedidoActualizado.estado];
+                    toast(`Pedido #${pedidoActualizado.id}: ${infoEstado?.label ?? pedidoActualizado.estado}`, {
+                        icon: '🔔',
+                    });
+                });
+            },
+        });
+
+        stompClient.activate();
+        return () => {
+            if (stompClient.active) stompClient.deactivate();
+        };
+    }, [restauranteId, sesionMesaId, baseUrl, queryClient]);
+
+    const confirmarPedidoMutation = useMutation({
+        mutationFn: async () => {
+            const payload = {
+                numeroMesa,
+                sesionMesaId,
+                items: carrito.map((item) => ({
+                    productoId: item.producto.id,
+                    cantidad: item.cantidad,
+                    observaciones: item.observaciones.trim() || null,
+                })),
+            };
+            const res = await api.post(`/api/public/restaurantes/${restauranteId}/pedidos`, payload);
+            return res.data as Pedido;
+        },
+        onSuccess: (nuevoPedido) => {
+            setCarrito([]);
+            setMostrarCarrito(false);
+            queryClient.setQueryData<Pedido[]>(
+                ['pedidos-mesa', restauranteId, sesionMesaId],
+                (prev = []) => (prev.some((p) => p.id === nuevoPedido.id) ? prev : [nuevoPedido, ...prev])
+            );
+            toast.success(`¡Pedido #${nuevoPedido.id} enviado a la cocina!`);
+        },
+        onError: (err: unknown) => {
+            toast.error(extraerMensajeError(err, 'No se pudo enviar el pedido'));
+        },
+    });
+
+    const agregarAlCarrito = (producto: Producto) => {
+        setCarrito((prev) => {
+            const existente = prev.find((item) => item.producto.id === producto.id);
+            if (existente) {
+                return prev.map((item) =>
+                    item.producto.id === producto.id
+                        ? { ...item, cantidad: item.cantidad + 1 }
+                        : item
+                );
+            }
+            return [...prev, { producto, cantidad: 1, observaciones: '' }];
+        });
+        toast.success(`${producto.nombre} agregado`, { duration: 1500 });
+    };
+
+    const actualizarCantidad = (productoId: number, delta: number) => {
+        setCarrito((prev) =>
+            prev
+                .map((item) =>
+                    item.producto.id === productoId
+                        ? { ...item, cantidad: item.cantidad + delta }
+                        : item
+                )
+                .filter((item) => item.cantidad > 0)
+        );
+    };
+
+    const actualizarObservaciones = (productoId: number, observaciones: string) => {
+        setCarrito((prev) =>
+            prev.map((item) =>
+                item.producto.id === productoId ? { ...item, observaciones } : item
+            )
+        );
+    };
+
+    const productosFiltrados = !carta?.productos
+        ? []
+        : categoriaSeleccionada === 'TODAS'
+          ? carta.productos
+          : carta.productos.filter((p) => p.categoria?.id === categoriaSeleccionada);
+
+    const totalItems = carrito.reduce((acc, item) => acc + item.cantidad, 0);
+    const totalPrecio = carrito.reduce(
+        (acc, item) => acc + item.cantidad * item.producto.precio,
+        0
+    );
+
+    if (isLoading) {
+        return (
+            <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+                <p className="text-slate-600 font-semibold">Cargando carta...</p>
+            </div>
+        );
+    }
+
+    if (isError || !carta) {
+        return (
+            <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 text-center">
+                <p className="text-red-600 font-semibold">
+                    No pudimos cargar la carta de este restaurante.
+                </p>
+            </div>
+        );
+    }
+
+    return (
+        <div className="min-h-screen bg-slate-50 pb-28">
+            {/* Header */}
+            <header className="bg-slate-900 text-white px-4 py-4 sticky top-0 z-30 shadow-md">
+                <div className="max-w-2xl mx-auto flex items-center justify-between">
+                    <div>
+                        <h1 className="text-lg font-extrabold leading-tight">
+                            {carta.nombreRestaurante}
+                        </h1>
+                        <p className="text-xs text-slate-300">Carta Digital</p>
+                    </div>
+                    <span className="bg-orange-500 text-white text-xs font-bold px-3 py-1.5 rounded-full">
+                        Mesa #{numeroMesa}
+                    </span>
+                </div>
+            </header>
+
+            <main className="max-w-2xl mx-auto px-4 pt-4 space-y-6">
+                {/* Pedidos activos de esta mesa */}
+                {pedidosMesa.length > 0 && (
+                    <section className="space-y-2">
+                        <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wider">
+                            Tus Pedidos en esta Mesa
+                        </h2>
+                        <div className="space-y-2">
+                            {pedidosMesa.map((pedido) => {
+                                const badge = ESTADOS_COMENSAL[pedido.estado] ?? {
+                                    label: pedido.estado,
+                                    clase: 'bg-slate-200 text-slate-700',
+                                };
+                                return (
+                                    <div
+                                        key={pedido.id}
+                                        className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between shadow-sm"
+                                    >
+                                        <div>
+                                            <p className="font-bold text-slate-800 text-sm">
+                                                Pedido #{pedido.id}
+                                            </p>
+                                            <p className="text-xs text-slate-500">
+                                                {pedido.detalles
+                                                    .map((d) => `${d.cantidad}x ${d.producto.nombre}`)
+                                                    .join(', ')}
+                                            </p>
+                                        </div>
+                                        <span
+                                            className={`text-xs font-bold px-2.5 py-1 rounded-full whitespace-nowrap ${badge.clase}`}
+                                        >
+                                            {badge.label}
+                                        </span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </section>
+                )}
+
+                {/* Filtro por categoría */}
+                <section className="flex gap-2 overflow-x-auto pb-1">
+                    <button
+                        type="button"
+                        onClick={() => setCategoriaSeleccionada('TODAS')}
+                        className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${
+                            categoriaSeleccionada === 'TODAS'
+                                ? 'bg-slate-900 text-white'
+                                : 'bg-white text-slate-700 border border-slate-200'
+                        }`}
+                    >
+                        Todas
+                    </button>
+                    {carta.categorias.map((cat) => (
+                        <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => setCategoriaSeleccionada(cat.id)}
+                            className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${
+                                categoriaSeleccionada === cat.id
+                                    ? 'bg-slate-900 text-white'
+                                    : 'bg-white text-slate-700 border border-slate-200'
+                            }`}
+                        >
+                            {cat.nombre}
+                        </button>
+                    ))}
+                </section>
+
+                {/* Lista de productos */}
+                <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {productosFiltrados.map((producto) => (
+                        <div
+                            key={producto.id}
+                            className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm flex flex-col"
+                        >
+                            {producto.imagenUrl ? (
+                                <img
+                                    src={producto.imagenUrl}
+                                    alt={producto.nombre}
+                                    className="w-full h-40 object-cover"
+                                    loading="lazy"
+                                />
+                            ) : (
+                                <div className="w-full h-40 bg-slate-100 flex items-center justify-center text-slate-400">
+                                    <UtensilsCrossed className="w-10 h-10" />
+                                </div>
+                            )}
+
+                            <div className="p-4 flex flex-col flex-1">
+                                <div className="flex justify-between items-start gap-2 mb-1">
+                                    <h3 className="font-bold text-slate-800 leading-tight">
+                                        {producto.nombre}
+                                    </h3>
+                                    <span className="font-extrabold text-orange-600 whitespace-nowrap">
+                                        ${producto.precio}
+                                    </span>
+                                </div>
+                                <p className="text-xs text-slate-500 line-clamp-2 mb-4 flex-1">
+                                    {producto.descripcion}
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => agregarAlCarrito(producto)}
+                                    className="w-full bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold py-2.5 rounded-xl transition-colors"
+                                >
+                                    + Agregar
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                </section>
+            </main>
+
+            {/* Barra inferior fija del carrito */}
+            {totalItems > 0 && (
+                <div className="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 p-4 z-40 shadow-lg">
+                    <div className="max-w-2xl mx-auto flex items-center justify-between gap-4">
+                        <div>
+                            <p className="text-xs text-slate-500 font-medium">
+                                {totalItems} {totalItems === 1 ? 'ítem' : 'ítems'} en tu pedido
+                            </p>
+                            <p className="text-lg font-extrabold text-slate-900">${totalPrecio}</p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setMostrarCarrito(true)}
+                            className="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white font-bold px-5 py-3 rounded-xl transition-colors"
+                        >
+                            <ShoppingBag className="w-5 h-5" />
+                            Ver Pedido
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal / Drawer del Carrito */}
+            {mostrarCarrito && (
+                <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center">
+                    <div className="bg-white w-full max-w-lg rounded-t-2xl sm:rounded-2xl p-5 max-h-[85vh] flex flex-col">
+                        <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+                            <h2 className="text-lg font-bold text-slate-900">
+                                Tu Pedido · Mesa #{numeroMesa}
+                            </h2>
+                            <button
+                                type="button"
+                                onClick={() => setMostrarCarrito(false)}
+                                className="p-1 text-slate-500 hover:text-slate-900"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="overflow-y-auto py-4 space-y-4 flex-1">
+                            {carrito.map((item) => (
+                                <div
+                                    key={item.producto.id}
+                                    className="border border-slate-200 rounded-xl p-3 space-y-2"
+                                >
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div>
+                                            <p className="font-bold text-slate-800 text-sm">
+                                                {item.producto.nombre}
+                                            </p>
+                                            <p className="text-xs text-slate-500">
+                                                ${item.producto.precio * item.cantidad}
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => actualizarCantidad(item.producto.id, -1)}
+                                                className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-700"
+                                            >
+                                                <Minus className="w-4 h-4" />
+                                            </button>
+                                            <span className="font-bold text-sm w-5 text-center">
+                                                {item.cantidad}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => actualizarCantidad(item.producto.id, 1)}
+                                                className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-700"
+                                            >
+                                                <Plus className="w-4 h-4" />
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <input
+                                        type="text"
+                                        value={item.observaciones}
+                                        onChange={(e) =>
+                                            actualizarObservaciones(item.producto.id, e.target.value)
+                                        }
+                                        placeholder="Observaciones (ej: sin cebolla)"
+                                        className="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-orange-500"
+                                    />
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="pt-3 border-t border-slate-200 space-y-3">
+                            <div className="flex justify-between font-extrabold text-slate-900 text-lg">
+                                <span>Total</span>
+                                <span>${totalPrecio}</span>
+                            </div>
+                            <button
+                                type="button"
+                                disabled={confirmarPedidoMutation.isPending}
+                                onClick={() => confirmarPedidoMutation.mutate()}
+                                className="w-full bg-orange-500 hover:bg-orange-600 disabled:bg-orange-300 text-white font-bold py-3 rounded-xl transition-colors"
+                            >
+                                {confirmarPedidoMutation.isPending
+                                    ? 'Enviando pedido...'
+                                    : 'Confirmar Pedido'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default CartaQR;

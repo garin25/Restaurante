@@ -29,6 +29,12 @@ public class Pedido {
     @JoinColumn(name = "restaurante_id", nullable = true)
     private Restaurante restaurante;
 
+    @Column(nullable = true)
+    private Integer numeroMesa;
+
+    @Column(nullable = true)
+    private String sesionMesaId;
+
 
     @PrePersist
     protected void onCreate() {
