@@ -4,6 +4,7 @@ import com.example.restaurante.dominio.ServicioLogin;
 import com.example.restaurante.dto.AuthResponse;
 import com.example.restaurante.dto.LoginRequest;
 import com.example.restaurante.dto.RegistroRequest;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,7 +14,6 @@ public class AuthController {
 
     private final ServicioLogin servicioLogin;
 
-    // Solo inyectamos el servicio
     public AuthController(ServicioLogin servicioLogin) {
         this.servicioLogin = servicioLogin;
     }
@@ -23,10 +23,8 @@ public class AuthController {
         return ResponseEntity.ok(servicioLogin.login(request));
     }
 
-    @PostMapping("/registro")
-    public ResponseEntity<AuthResponse> registrar(@RequestBody RegistroRequest request) {
-        // Ya no devolvemos un badRequest() genérico aquí.
-        // Si el usuario existe, el servicio lanza la excepción y tu GlobalExceptionHandler la atrapa.
+    @PostMapping({"/register", "/registro"})
+    public ResponseEntity<AuthResponse> registrar(@RequestBody @Valid RegistroRequest request) {
         return ResponseEntity.ok(servicioLogin.registrar(request));
     }
 }

@@ -1,6 +1,5 @@
 package com.example.restaurante.entidades;
 
-import com.example.restaurante.entidades.enums.TipoPlato;
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -23,8 +22,10 @@ public class Producto {
     private List<ProductoIngrediente> ingredientes = new ArrayList<>();
     private Double precio;
     private Double tiempoDeCoccion;
-    @Enumerated(EnumType.STRING)
-    private TipoPlato tipoPlato;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "categoria_id")
+    private Categoria categoria;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "restaurante_id", nullable = true)

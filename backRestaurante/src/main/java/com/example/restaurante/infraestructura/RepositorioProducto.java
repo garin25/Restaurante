@@ -16,6 +16,8 @@ public interface RepositorioProducto extends JpaRepository<Producto, Long> {
 
     Optional<Producto> findByIdAndRestauranteId(Long id, Long restauranteId);
 
+    boolean existsByCategoriaIdAndRestauranteId(Long categoriaId, Long restauranteId);
+
     @Query("SELECT p " +
             "FROM DetallePedido dp JOIN dp.producto p " +
             "WHERE p.restaurante.id = :restauranteId " +

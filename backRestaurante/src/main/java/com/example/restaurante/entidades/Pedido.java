@@ -17,8 +17,8 @@ public class Pedido {
     private Long id;
     @Enumerated(EnumType.STRING)
     private EstadoPedido estado;
-    //hace falta joins columns explicito?
     @ManyToOne
+    @JoinColumn(name = "usuario_id", nullable = true)
     private Usuario usuario;
     @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, fetch = FetchType.EAGER,orphanRemoval = true) // Agregamos EAGER para probar
     @JsonManagedReference

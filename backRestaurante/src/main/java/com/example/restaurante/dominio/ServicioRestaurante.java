@@ -21,10 +21,6 @@ public interface ServicioRestaurante {
 
     double calcularPrecioFinal(List<DetallePedido> productos);
 
-    boolean hayStockPara(List<ProductoIngrediente> ingredientes , int cantidadPlatos);
-
-    void descontarStock(List<ProductoIngrediente> ingredientes , int cantidadPlatos);
-
     Page<Pedido> obtenerTodosLosPedidos(Long restauranteId, Pageable pageable);
 
     Producto crearPlato(PlatoDTO plato, Restaurante restaurante);

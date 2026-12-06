@@ -8,4 +8,7 @@ import java.util.Optional;
 public interface RepositorioRestaurante extends JpaRepository<Restaurante, Long> {
     Optional<Restaurante> findBySlug(String slug);
 
+    Optional<Restaurante> findByCodigoInvitacion(String codigo);
+
+    Optional<Restaurante> findByCodigoInvitacionIgnoreCase(String codigo);
 }

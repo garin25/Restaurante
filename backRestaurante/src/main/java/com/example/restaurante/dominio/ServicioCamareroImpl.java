@@ -2,14 +2,12 @@ package com.example.restaurante.dominio;
 
 import com.example.restaurante.dto.DetalleEditDTO;
 import com.example.restaurante.dto.PedidoEditDTO;
-import com.example.restaurante.entidades.*;
+import com.example.restaurante.entidades.DetallePedido;
+import com.example.restaurante.entidades.Pedido;
+import com.example.restaurante.entidades.Producto;
 import com.example.restaurante.entidades.estado.EstadoPedido;
 import com.example.restaurante.excepciones.RecursoNoEncontradoException;
-import com.example.restaurante.excepciones.StockInsuficienteException;
-import com.example.restaurante.infraestructura.RepositorioIngrediente;
 import com.example.restaurante.infraestructura.RepositorioPedido;
-import com.example.restaurante.infraestructura.RepositorioProducto;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,14 +19,21 @@ import java.util.Optional;
 @Transactional
 public class ServicioCamareroImpl implements ServicioCamarero {
 
-    @Autowired
-    private RepositorioPedido repositorioPedido;
-    @Autowired
-    private RepositorioIngrediente repositorioIngrediente;
-    @Autowired
-    private ServicioRestauranteImpl servicioRestaurante;
-    @Autowired
-    private SimpMessagingTemplate messagingTemplate;
+    private final RepositorioPedido repositorioPedido;
+    private final ServicioStock servicioStock;
+    private final ServicioRestaurante servicioRestaurante;
+    private final SimpMessagingTemplate messagingTemplate;
+
+    public ServicioCamareroImpl(
+            RepositorioPedido repositorioPedido,
+            ServicioStock servicioStock,
+            ServicioRestaurante servicioRestaurante,
+            SimpMessagingTemplate messagingTemplate) {
+        this.repositorioPedido = repositorioPedido;
+        this.servicioStock = servicioStock;
+        this.servicioRestaurante = servicioRestaurante;
+        this.messagingTemplate = messagingTemplate;
+    }
 
     @Override
     public Optional<Pedido> getPedidoPorIdYRestaurante(Long pedidoId, Long restauranteId) {
@@ -62,7 +67,7 @@ public class ServicioCamareroImpl implements ServicioCamarero {
                 .orElseThrow(() -> new RecursoNoEncontradoException("Pedido", pedidoId));
 
         // 2. Devolvemos el stock anterior antes de recalcular
-        devolverStock(pedido.getDetalles());
+        servicioStock.devolverStock(pedido.getDetalles(), restauranteId);
 
         List<DetallePedido> detallesActuales = pedido.getDetalles();
         List<DetalleEditDTO> detallesNuevos = editDTO.getDetalles();
@@ -91,15 +96,15 @@ public class ServicioCamareroImpl implements ServicioCamarero {
                 DetallePedido detalleAActualizar = detallesActuales.stream()
                         .filter(d -> d.getId().equals(dto.getId()))
                         .findFirst()
-                        .orElseThrow(() -> new RuntimeException("El detalle con ID " + dto.getId() + " no pertenece a este pedido"));
+                        .orElseThrow(() -> new RecursoNoEncontradoException("DetallePedido", dto.getId()));
 
                 detalleAActualizar.setCantidad(dto.getCantidad());
                 detalleAActualizar.setSubtotal(dto.getCantidad() * producto.getPrecio());
             }
         }
 
-        // 5. Descontar stock de la nueva configuración
-        descontarStock(pedido.getDetalles());
+        // 5. Validar y descontar stock de la nueva configuración en una sola operación transaccional
+        servicioStock.descontarStock(pedido.getDetalles(), restauranteId);
 
         // 6. Recalcular total y guardar
         pedido.setPrecioFinal(servicioRestaurante.calcularPrecioFinal(detallesActuales));
@@ -112,44 +117,5 @@ public class ServicioCamareroImpl implements ServicioCamarero {
         );
 
         return pedidoEditado;
-    }
-
-    @Override
-    public void devolverStock(List<DetallePedido> detalles) {
-        for (DetallePedido detalle : detalles) {
-            List<ProductoIngrediente> productoIngredientes = detalle.getProducto().getIngredientes();
-            int cantidadPlatos = detalle.getCantidad();
-
-            for (ProductoIngrediente receta : productoIngredientes) {
-                Ingrediente ingredienteBbdd = repositorioIngrediente.findById(receta.getIngrediente().getId())
-                        .orElseThrow(() -> new RecursoNoEncontradoException("Ingrediente", receta.getIngrediente().getId()));
-
-                long stockTotalADevolver = receta.getCantidad() * cantidadPlatos;
-                ingredienteBbdd.setStockActual(ingredienteBbdd.getStockActual() + stockTotalADevolver);
-                repositorioIngrediente.save(ingredienteBbdd);
-            }
-        }
-    }
-
-    @Override
-    public void descontarStock(List<DetallePedido> detalles) {
-        for (DetallePedido detalle : detalles) {
-            List<ProductoIngrediente> productoIngredientes = detalle.getProducto().getIngredientes();
-            int cantidadPlatos = detalle.getCantidad();
-
-            for (ProductoIngrediente receta : productoIngredientes) {
-                Ingrediente ingredienteBbdd = repositorioIngrediente.findById(receta.getIngrediente().getId())
-                        .orElseThrow(() -> new RecursoNoEncontradoException("Ingrediente", receta.getIngrediente().getId()));
-
-                long stockTotalADescontar = receta.getCantidad() * cantidadPlatos;
-
-                if (ingredienteBbdd.getStockActual() < stockTotalADescontar) {
-                    throw new StockInsuficienteException();
-                }
-
-                ingredienteBbdd.setStockActual(ingredienteBbdd.getStockActual() - stockTotalADescontar);
-                repositorioIngrediente.save(ingredienteBbdd);
-            }
-        }
     }
 }

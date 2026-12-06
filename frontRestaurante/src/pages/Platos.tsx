@@ -6,6 +6,9 @@ import type { SendPedido } from '../interfaces/send.pedido.interface';
 import type { Producto } from '../interfaces/producto.interface';
 import { CarruselNativo } from '../components/CarruselNativo';
 import { useAuth } from '../context/AuthContext';
+import { agruparProductosPorCategoria } from '../utils/productosPorCategoria';
+import { extraerMensajeError } from '../utils/errorMessage';
+import toast from 'react-hot-toast';
 
 const Platos = () => {
     const { user } = useAuth();
@@ -17,7 +20,7 @@ const Platos = () => {
     const slug = searchParams.get('slug');
     const tenantKey = user?.restauranteId ?? slug;
 
-   const { data, isLoading } = useQuery({
+    const { data, isLoading } = useQuery<Producto[]>({
         queryKey: ['platos', tenantKey],
         enabled: !!tenantKey,
         queryFn: async () => {
@@ -41,26 +44,28 @@ const Platos = () => {
         onSuccess: () => {
             setIdPlatosSeleccionados([]);
             queryClient.invalidateQueries({ queryKey: ['pedidos', user?.restauranteId] });
+            queryClient.invalidateQueries({ queryKey: ['platos', tenantKey] });
+            toast.success('¡Pedido enviado con éxito!');
         },
-        onError: (error) => {
+        onError: (error: unknown) => {
             console.error("Error al confirmar:", error);
+            toast.error(extraerMensajeError(error, 'No se pudo confirmar el pedido'));
         }
     });
 
     const hacerPedido = () => {
         setHaciendoPedido(true);
-    }
+    };
     const cancelarPedido = () => {
         setHaciendoPedido(false);
-    }
+    };
 
     const agregarProducto = (producto: SendPedido) => {
-        console.log("Producto a agregar:", producto);
         setIdPlatosSeleccionados(prev => [...prev, producto]);
-    }
+    };
     const pedidoIdAEditar = searchParams.get('pedidoId');
 
-    const [agregandoAlPedido, setAgregandoAlPedido] = useState(!!pedidoIdAEditar); // Si hay un pedidoId en la URL, estamos agregando al pedido
+    const [agregandoAlPedido, setAgregandoAlPedido] = useState(!!pedidoIdAEditar);
 
     const getplatoNombre = (idProducto: number) => {
         return data?.find((plato: Producto) => plato.id === idProducto)?.nombre;
@@ -76,8 +81,8 @@ const Platos = () => {
         }
     };
 
-    const platos = data?.filter((plato: Producto) => plato.tipoPlato !== "BEBIDA");
-    const bebidas = data?.filter((plato: Producto) => plato.tipoPlato === "BEBIDA");
+    const gruposPorCategoria = agruparProductosPorCategoria(data);
+
     return (
         <div className="w-full overflow-hidden box-border">
             {idPlatosSeleccionados.length > 0 && (
@@ -100,30 +105,25 @@ const Platos = () => {
             )}
             {isLoading && <p>Cargando platos...</p>}
 
-            <div className='flex items-center m-6'>
-                <h2 className="text-2xl font-bold text-slate-800 px-4">Nuestros Platos</h2>
-                {!haciendoPedido && <button onClick={hacerPedido} className="bg-slate-500 text-white text-sm font-bold flex border rounded-2xl p-1 gap-1 hover:bg-slate-950">Hacer Pedido</button>}
-                {haciendoPedido && <button onClick={cancelarPedido} className="bg-red-300 text-white text-sm font-bold flex border rounded-2xl p-1 gap-1 hover:bg-red-500">Cancelar Pedido</button>}
-                {haciendoPedido && <button onClick={() => mutationConfirmarPedido.mutate()} className="bg-green-300 text-white text-sm font-bold flex border rounded-2xl p-1 gap-1 hover:bg-green-500">Confirmar Pedido</button>}
+            <div className='flex items-center m-6 gap-2'>
+                <h2 className="text-2xl font-bold text-slate-800 px-4">Nuestro Menú</h2>
+                {!haciendoPedido && <button onClick={hacerPedido} className="bg-slate-500 text-white text-sm font-bold flex border rounded-2xl p-1 px-3 gap-1 hover:bg-slate-950">Hacer Pedido</button>}
+                {haciendoPedido && <button onClick={cancelarPedido} className="bg-red-400 text-white text-sm font-bold flex border rounded-2xl p-1 px-3 gap-1 hover:bg-red-500">Cancelar Pedido</button>}
+                {haciendoPedido && <button onClick={() => mutationConfirmarPedido.mutate()} className="bg-green-500 text-white text-sm font-bold flex border rounded-2xl p-1 px-3 gap-1 hover:bg-green-600">Confirmar Pedido</button>}
             </div>
 
-            <CarruselNativo
-                titulo=""
-                productos={platos}
-                haciendoPedido={haciendoPedido}
-                agregandoAlPedido={agregandoAlPedido}
-                agregarProducto={agregarProducto}
-            />
-
-            <CarruselNativo
-                titulo="Bebidas Refrescantes"
-                productos={bebidas}
-                haciendoPedido={haciendoPedido}
-                agregandoAlPedido={agregandoAlPedido}
-                agregarProducto={agregarProducto}
-            />
+            {gruposPorCategoria.map((grupo) => (
+                <CarruselNativo
+                    key={grupo.key}
+                    titulo={grupo.titulo}
+                    productos={grupo.productos}
+                    haciendoPedido={haciendoPedido}
+                    agregandoAlPedido={agregandoAlPedido}
+                    agregarProducto={agregarProducto}
+                />
+            ))}
         </div>
-    )
-}
+    );
+};
 
-export default Platos
+export default Platos;

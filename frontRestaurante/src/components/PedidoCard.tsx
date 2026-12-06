@@ -1,8 +1,42 @@
-import {useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { UtensilsCrossed } from 'lucide-react';
 import type { Pedido } from "../interfaces/pedido.interface"
 import { api } from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
+
+interface ProductoThumbnailProps {
+    imagenUrl?: string | null;
+    nombre: string;
+}
+
+const ProductoThumbnail = ({ imagenUrl, nombre }: ProductoThumbnailProps) => {
+    const [errorCarga, setErrorCarga] = useState(false);
+    const urlValida = imagenUrl?.trim();
+
+    if (!urlValida || errorCarga) {
+        return (
+            <div
+                className="w-14 h-14 shrink-0 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400"
+                title={nombre}
+                aria-label={nombre}
+            >
+                <UtensilsCrossed className="w-6 h-6" />
+            </div>
+        );
+    }
+
+    return (
+        <img
+            className="w-14 h-14 shrink-0 object-cover rounded-xl shadow-sm border border-slate-100"
+            src={urlValida}
+            alt={nombre}
+            loading="lazy"
+            onError={() => setErrorCarga(true)}
+        />
+    );
+};
 
 interface Props {
     pedido: Pedido,
@@ -48,7 +82,7 @@ const PedidoCard = ({ pedido}: Props) => {
     const handleEditarPedido = (idPedido: number) => {
     navigate(`/pedido/${idPedido}`); 
 };
-const estilosPorEstado:any = {
+    const estilosPorEstado: Record<string, string> = {
         PENDIENTE: "bg-red-500 text-white",     // ¡ALERTA! Pedido nuevo que nadie está haciendo
         EN_COCINA: "bg-blue-500 text-white",    // EN PROCESO: Todo bajo control
         LISTO: "bg-green-500 text-white",       // ¡A ENTREGAR! Esperando al camarero
@@ -73,10 +107,10 @@ const estilosPorEstado:any = {
             <div className="flex flex-col flex-grow p-4 gap-3">
                 {pedido.detalles.map((detalle) => (
                     <div key={detalle.id} className="flex items-center gap-4 border-b border-slate-100 pb-3 last:border-0 last:pb-0">
-                        <img 
-                            className="w-14 h-14 object-cover rounded-xl shadow-sm opacity-90" 
-                            src={detalle.producto.imagenUrl} 
-                            alt={detalle.producto.nombre} 
+                        <ProductoThumbnail
+                            key={detalle.producto?.imagenUrl ?? 'sin-imagen'}
+                            imagenUrl={detalle.producto?.imagenUrl}
+                            nombre={detalle.producto?.nombre ?? 'Producto'}
                         />
                         
                         <div className="flex-1 flex justify-between items-center">

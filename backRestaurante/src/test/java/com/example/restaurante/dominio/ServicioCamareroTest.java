@@ -4,7 +4,6 @@ import com.example.restaurante.dto.DetalleEditDTO;
 import com.example.restaurante.dto.PedidoEditDTO;
 import com.example.restaurante.entidades.*;
 import com.example.restaurante.excepciones.RecursoNoEncontradoException;
-import com.example.restaurante.infraestructura.RepositorioIngrediente;
 import com.example.restaurante.infraestructura.RepositorioPedido;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,24 +28,23 @@ class ServicioCamareroTest {
     @Mock
     private RepositorioPedido repositorioPedido;
     @Mock
-    private RepositorioIngrediente repositorioIngrediente;
+    private ServicioStock servicioStock;
     @Mock
-    private ServicioRestauranteImpl servicioRestaurante;
+    private ServicioRestaurante servicioRestaurante;
     @Mock
-    private SimpMessagingTemplate messagingTemplate; // Necesario para notificar al WebSocket
+    private SimpMessagingTemplate messagingTemplate;
 
     @InjectMocks
     private ServicioCamareroImpl servicioCamarero;
 
     private final Long RESTAURANTE_ID = 1L;
-    private Ingrediente carne;
     private Producto hamburguesa;
     private DetallePedido detalleExistente;
     private Pedido pedidoOriginal;
 
     @BeforeEach
     void setUp() {
-        carne = new Ingrediente();
+        Ingrediente carne = new Ingrediente();
         carne.setId(1L);
         carne.setNombre("Carne");
         carne.setStockActual(10);
@@ -71,33 +69,9 @@ class ServicioCamareroTest {
     }
 
     @Test
-    void testDevolverStock_SumaCorrectamente() {
-        when(repositorioIngrediente.findById(1L)).thenReturn(Optional.of(carne));
-
-        servicioCamarero.devolverStock(List.of(detalleExistente));
-
-        assertEquals(12, carne.getStockActual(), "El stock no se devolvió correctamente");
-        verify(repositorioIngrediente, times(1)).save(carne);
-    }
-
-    @Test
-    void testDescontarStock_RestaCorrectamente() {
-        when(repositorioIngrediente.findById(1L)).thenReturn(Optional.of(carne));
-
-        detalleExistente.setCantidad((byte) 3);
-        servicioCamarero.descontarStock(List.of(detalleExistente));
-
-        assertEquals(7, carne.getStockActual(), "El stock no se descontó correctamente");
-        verify(repositorioIngrediente, times(1)).save(carne);
-    }
-
-    @Test
-    void testEditarPedidoCompleto_QuedaIgualAlFrontend() {
-        // Arrange con aislamiento por restauranteId
+    void testEditarPedidoCompleto_DelegaStockYNotificaPorRestaurante() {
         when(repositorioPedido.findByIdAndRestauranteId(1L, RESTAURANTE_ID))
                 .thenReturn(Optional.of(pedidoOriginal));
-        when(repositorioIngrediente.findById(1L))
-                .thenReturn(Optional.of(carne));
         when(servicioRestaurante.getProductoPorIdYRestaurante(100L, RESTAURANTE_ID))
                 .thenReturn(Optional.of(hamburguesa));
         when(servicioRestaurante.calcularPrecioFinal(any()))
@@ -113,10 +87,8 @@ class ServicioCamareroTest {
         PedidoEditDTO frontEndDTO = new PedidoEditDTO();
         frontEndDTO.setDetalles(List.of(dtoModificado));
 
-        // Act
         Pedido pedidoResultado = servicioCamarero.editarPedidoCompleto(1L, frontEndDTO, RESTAURANTE_ID);
 
-        // Assert
         assertNotNull(pedidoResultado);
         assertEquals(1, pedidoResultado.getDetalles().size());
 
@@ -124,9 +96,9 @@ class ServicioCamareroTest {
         assertEquals((byte) 5, detalleActualizado.getCantidad());
         assertEquals(25000.0, detalleActualizado.getSubtotal());
         assertEquals(25000.0, pedidoResultado.getPrecioFinal());
-        assertEquals(7, carne.getStockActual());
 
-        // Verificamos que notificó al canal exclusivo de ese restaurante
+        verify(servicioStock, times(1)).devolverStock(anyList(), eq(RESTAURANTE_ID));
+        verify(servicioStock, times(1)).descontarStock(anyList(), eq(RESTAURANTE_ID));
         verify(messagingTemplate, times(1))
                 .convertAndSend(eq("/topic/restaurante/1/pedidos"), any(Pedido.class));
     }
@@ -140,13 +112,11 @@ class ServicioCamareroTest {
         PedidoEditDTO frontEndDTO = new PedidoEditDTO();
         frontEndDTO.setDetalles(List.of());
 
-        assertThrows(RecursoNoEncontradoException.class, () -> {
-            servicioCamarero.editarPedidoCompleto(1L, frontEndDTO, otroRestauranteId);
-        });
+        assertThrows(RecursoNoEncontradoException.class,
+                () -> servicioCamarero.editarPedidoCompleto(1L, frontEndDTO, otroRestauranteId));
 
+        verify(servicioStock, never()).devolverStock(anyList(), anyLong());
         verify(repositorioPedido, never()).save(any());
         verify(messagingTemplate, never()).convertAndSend(anyString(), any(Object.class));
     }
-
-
 }

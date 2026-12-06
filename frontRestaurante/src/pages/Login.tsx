@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api/axiosConfig';
 
@@ -32,7 +32,7 @@ const Login = () => {
             // Redirigimos al usuario al sistema (ej. a la pantalla de platos)
             navigate('/platos');
 
-        } catch (err: any) {
+        } catch (err: unknown) {
             // Si el backend devuelve 403 (Forbidden) u otro error
             console.error("Error en login:", err);
             setError('Usuario o contraseña incorrectos');
@@ -94,6 +94,13 @@ const Login = () => {
                         {isLoading ? 'Ingresando...' : 'Iniciar Sesión'}
                     </button>
                 </form>
+
+                <p className="text-center text-sm text-slate-600 mt-6">
+                    ¿No tenés cuenta?{' '}
+                    <Link to="/register" className="text-slate-900 font-semibold hover:underline">
+                        Registrate aquí
+                    </Link>
+                </p>
             </div>
         </div>
     );

@@ -4,7 +4,6 @@ import { useInView } from 'react-intersection-observer'; // <-- EL SENSOR
 import { api } from '../api/axiosConfig';
 import type { Pedido } from '../interfaces/pedido.interface';
 import PedidoCard from '../components/PedidoCard';
-import { PedidoClienteCard } from '../components/PedidoClienteCard';
 import { useAuth } from '../context/AuthContext';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
@@ -65,13 +64,6 @@ const Pedidos = () => {
                 stompClient.subscribe(`/topic/restaurante/${user.restauranteId}/pedidos`, (mensaje) => {
 
                     const pedidoActualizado: Pedido = JSON.parse(mensaje.body);
-                    if (
-                        user.rolPrincipal === 'ROLE_CLIENTE' &&
-                        pedidoActualizado.usuario?.username &&
-                        pedidoActualizado.usuario.username !== user.username
-                    ) {
-                        return;
-                    }
                     const cacheInfinita = queryClient.getQueryData<any>(queryKeyActual);
                     const todosLosPedidosCargados = cacheInfinita?.pages.flatMap((page: any) => page.content) || [];
                     const pedidoAnterior = todosLosPedidosCargados.find((p: Pedido) => p.id === pedidoActualizado.id);
@@ -142,7 +134,7 @@ const Pedidos = () => {
     return (
         <div className="p-4 md:p-6 flex flex-col h-full">
             <h1 className='text-2xl font-bold mb-6 text-slate-800'>
-                {user?.rolPrincipal === "ROLE_CLIENTE" ? 'Mis Pedidos' : 'Panel de Comandas'}
+                Panel de Comandas
             </h1>
 
             {isLoading && <p>Cargando primeros pedidos...</p>}
@@ -155,9 +147,7 @@ const Pedidos = () => {
                     {data.pages.map((page, i) => (
                         <div key={i} className="contents"> {/* contents evita que el div rompa la grilla */}
                             {page.content.map((pedido: Pedido) => (
-                                user?.rolPrincipal === "ROLE_CLIENTE" ?
-                                    <PedidoClienteCard key={pedido.id} pedido={pedido} /> :
-                                    <PedidoCard key={pedido.id} pedido={pedido} />
+                                <PedidoCard key={pedido.id} pedido={pedido} />
                             ))}
                         </div>
                     ))}

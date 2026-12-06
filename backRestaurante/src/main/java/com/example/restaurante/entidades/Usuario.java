@@ -33,6 +33,7 @@ public class Usuario implements UserDetails {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "restaurante_id", nullable = true)
+    @JsonIgnore
     private Restaurante restaurante;
 
 

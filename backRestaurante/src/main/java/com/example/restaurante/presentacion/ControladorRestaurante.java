@@ -11,6 +11,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -41,6 +42,21 @@ public class ControladorRestaurante {
 
     // --- ENDPOINTS PRIVADOS (Aislados por el restaurante del usuario logueado) ---
 
+    @GetMapping("/mi-restaurante")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<MiRestauranteResponse> getMiRestaurante(Authentication authentication) {
+        Restaurante restaurante = getUsuarioAutenticado(authentication).getRestaurante();
+        if (restaurante == null) {
+            throw new IllegalStateException("El usuario no pertenece a ningún restaurante.");
+        }
+        return ResponseEntity.ok(new MiRestauranteResponse(
+                restaurante.getId(),
+                restaurante.getNombre(),
+                restaurante.getSlug(),
+                restaurante.getCodigoInvitacion()
+        ));
+    }
+
     @GetMapping("/platos")
     public ResponseEntity<?> getPlatos(Authentication authentication) {
         Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
@@ -54,6 +70,7 @@ public class ControladorRestaurante {
     }
 
     @PostMapping("/ingredientes")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
     public ResponseEntity<?> crearIngrediente(
             @RequestBody @Valid CreateIngrediente ingrediente,
             Authentication authentication) {
@@ -62,6 +79,7 @@ public class ControladorRestaurante {
     }
 
     @PostMapping("/platos")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
     public ResponseEntity<?> crearPlato(
             @RequestBody @Valid PlatoDTO plato,
             Authentication authentication) {

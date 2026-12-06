@@ -6,6 +6,7 @@ import type { DetallePedido } from '../interfaces/detallePedido.interface';
 import type { Producto } from '../interfaces/producto.interface';
 import type { SendPedido } from '../interfaces/send.pedido.interface';
 import { CarruselNativo } from '../components/CarruselNativo';
+import { agruparProductosPorCategoria } from '../utils/productosPorCategoria';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 
@@ -48,11 +49,14 @@ export const EditarPedido = () => {
         }
     }, [pedidoOriginal]);
 
+    const getProducto = (idProducto: number): Producto | undefined => {
+        return productos?.find((plato: Producto) => plato.id === idProducto);
+    };
     const getPrecioProducto = (idProducto: number) => {
-        return productos?.find((plato: Producto) => plato.id === idProducto)?.precio;
+        return getProducto(idProducto)?.precio;
     };
     const getNombreProducto = (idProducto: number) => {
-        return productos?.find((plato: Producto) => plato.id === idProducto)?.nombre;
+        return getProducto(idProducto)?.nombre;
     };
 
 const guardarCambios = async () => {
@@ -129,7 +133,7 @@ const guardarCambios = async () => {
     };
 
     const agregarProducto = (producto: SendPedido) => {
-        console.log("Producto a agregar:", producto);
+        const encontrado = getProducto(producto.idProducto);
         setDetallesBorrador(prev => [...prev, {
             id: Date.now(), // Generamos un ID temporal para el detalle (en el backend se reemplazará por el real)
             cantidad: producto.cantidad,
@@ -137,21 +141,19 @@ const guardarCambios = async () => {
             producto: {
                 id: producto.idProducto,
                 nombre: getNombreProducto(producto.idProducto)!,
-                imagenUrl: "",
-                descripcion: "",
+                imagenUrl: encontrado?.imagenUrl ?? "",
+                descripcion: encontrado?.descripcion ?? "",
                 ingredientes: [],
                 precio: getPrecioProducto(producto.idProducto)!,
-                tiempoDeCoccion: 0,
-                tipoPlato: ""
+                tiempoDeCoccion: encontrado?.tiempoDeCoccion ?? 0,
+                categoria: encontrado?.categoria ?? null
             }
         }]);
     }
     const productosAMostrar = productos?.filter((plato: Producto) =>
         !detallesBorrador.some(detalle => detalle.producto.id === plato.id)
     );
-    const platosAMostrar = productosAMostrar?.filter((plato: Producto) => plato.tipoPlato !== "BEBIDA");
-    
-    const bebidasAMostrar = productosAMostrar?.filter((plato: Producto) => plato.tipoPlato === "BEBIDA");
+    const gruposAMostrar = agruparProductosPorCategoria(productosAMostrar);
     return (
         <>
         <button
@@ -249,12 +251,16 @@ const guardarCambios = async () => {
             </div>
             {isLoadingProductos && <p>Cargando Productos...</p>}
             {!isLoadingProductos && productosAMostrar && (<p className="text-center text-2xl font-bold mb-6 text-slate-800 px-4 m-8">Clickee el producto a agregar</p>)}
-            {!isLoadingProductos && platosAMostrar && (
-                <CarruselNativo titulo={'Platos'} productos={platosAMostrar} haciendoPedido={false} agregandoAlPedido={true} agregarProducto={agregarProducto}/>
-            )}
-            {!isLoadingProductos && bebidasAMostrar && (
-                <CarruselNativo titulo={'Bebidas'} productos={bebidasAMostrar} haciendoPedido={false} agregandoAlPedido={true} agregarProducto={agregarProducto}/>
-            )}
+            {!isLoadingProductos && gruposAMostrar.map((grupo) => (
+                <CarruselNativo
+                    key={grupo.key}
+                    titulo={grupo.titulo}
+                    productos={grupo.productos}
+                    haciendoPedido={false}
+                    agregandoAlPedido={true}
+                    agregarProducto={agregarProducto}
+                />
+            ))}
         </>
 
     );

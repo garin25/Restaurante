@@ -1,9 +1,15 @@
 package com.example.restaurante.dto;
 
-import com.example.restaurante.entidades.enums.RolNombre;
+import jakarta.validation.constraints.NotBlank;
 
 public record RegistroRequest(
+        @NotBlank(message = "El nombre de usuario es obligatorio")
         String username,
+        @NotBlank(message = "La contraseña es obligatoria")
         String password,
-        RolNombre rol // Ej: ROLE_CAMARERO
+        @NotBlank(message = "El modo de registro es obligatorio")
+        String modoRegistro,
+        String nombreRestaurante,
+        String codigoInvitacion,
+        String rol
 ) {}

@@ -1,18 +1,11 @@
 package com.example.restaurante.dominio;
 
-
 import com.example.restaurante.dto.*;
 import com.example.restaurante.entidades.*;
 import com.example.restaurante.entidades.enums.TipoIngrediente;
-import com.example.restaurante.entidades.enums.TipoPlato;
 import com.example.restaurante.entidades.estado.EstadoPedido;
 import com.example.restaurante.excepciones.RecursoNoEncontradoException;
-import com.example.restaurante.excepciones.StockInsuficienteException;
-import com.example.restaurante.infraestructura.RepositorioIngrediente;
-import com.example.restaurante.infraestructura.RepositorioPedido;
-import com.example.restaurante.infraestructura.RepositorioProducto;
-import com.example.restaurante.infraestructura.RepositorioRestaurante;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.example.restaurante.infraestructura.*;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -29,26 +22,38 @@ import java.util.Optional;
 @Transactional
 public class ServicioRestauranteImpl implements ServicioRestaurante {
 
-    @Autowired
-    private RepositorioIngrediente repositorioIngrediente;
-    @Autowired
-    private RepositorioProducto repositorioProducto;
-    @Autowired
-    private RepositorioPedido repositorioPedido;
-    @Autowired
-    private RepositorioRestaurante repositorioRestaurante;
-    @Autowired
-    private SimpMessagingTemplate messagingTemplate;
+    private final RepositorioIngrediente repositorioIngrediente;
+    private final RepositorioProducto repositorioProducto;
+    private final RepositorioPedido repositorioPedido;
+    private final RepositorioRestaurante repositorioRestaurante;
+    private final RepositorioCategoria repositorioCategoria;
+    private final ServicioStock servicioStock;
+    private final SimpMessagingTemplate messagingTemplate;
+
+    public ServicioRestauranteImpl(
+            RepositorioIngrediente repositorioIngrediente,
+            RepositorioProducto repositorioProducto,
+            RepositorioPedido repositorioPedido,
+            RepositorioRestaurante repositorioRestaurante,
+            RepositorioCategoria repositorioCategoria,
+            ServicioStock servicioStock,
+            SimpMessagingTemplate messagingTemplate) {
+        this.repositorioIngrediente = repositorioIngrediente;
+        this.repositorioProducto = repositorioProducto;
+        this.repositorioPedido = repositorioPedido;
+        this.repositorioRestaurante = repositorioRestaurante;
+        this.repositorioCategoria = repositorioCategoria;
+        this.servicioStock = servicioStock;
+        this.messagingTemplate = messagingTemplate;
+    }
 
     @Override
     public List<Producto> getPlatos(Long restauranteId) {
         List<Producto> productos = repositorioProducto.findByRestauranteId(restauranteId);
         List<Producto> platosDisponibles = new ArrayList<>();
         for (Producto producto : productos) {
-            if (hayStockPara(producto.getIngredientes(), 1)) {
+            if (servicioStock.hayStockPara(producto.getIngredientes(), 1)) {
                 platosDisponibles.add(producto);
-            } else {
-                System.out.println("El producto no tiene stock: " + producto.getNombre());
             }
         }
         return platosDisponibles;
@@ -70,24 +75,16 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
         pedido.setEstado(EstadoPedido.PENDIENTE);
 
         for (DetallePedido productoPedido : pedidoFront) {
-            // 1. Traemos el producto gestionado desde la BBDD verificando que pertenezca al restaurante
             Producto producto = repositorioProducto
                     .findByIdAndRestauranteId(productoPedido.getProducto().getId(), restaurante.getId())
                     .orElseThrow(() -> new RecursoNoEncontradoException("Producto", productoPedido.getProducto().getId()));
 
             productoPedido.setProducto(producto);
             productoPedido.setPedido(pedido);
-
-            // 2. Validamos stock multiplicando por la cantidad pedida
-            if (!hayStockPara(producto.getIngredientes(), productoPedido.getCantidad())) {
-                throw new StockInsuficienteException();
-            }
         }
 
-        // 3. Descontamos el stock real multiplicado por la cantidad de cada ítem
-        for (DetallePedido productoPedido : pedidoFront) {
-            descontarStock(productoPedido.getProducto().getIngredientes(), productoPedido.getCantidad());
-        }
+        // Validación y descuento atómico acumulado en una sola transacción
+        servicioStock.descontarStock(pedidoFront, restaurante.getId());
 
         pedido.setDetalles(pedidoFront);
         pedido.setPrecioFinal(calcularPrecioFinal(pedidoFront));
@@ -102,28 +99,6 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
     }
 
     @Override
-    public boolean hayStockPara(List<ProductoIngrediente> ingredientes, int cantidadPlatos) {
-        for (ProductoIngrediente ing : ingredientes) {
-            Ingrediente ingrediente = ing.getIngrediente();
-            long requerido = ing.getCantidad() * cantidadPlatos;
-            if (ingrediente == null || ingrediente.getStockActual() < requerido) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    @Override
-    public void descontarStock(List<ProductoIngrediente> ingredientes, int cantidadPlatos) {
-        for (ProductoIngrediente ing : ingredientes) {
-            Ingrediente ingrediente = ing.getIngrediente();
-            long aDescontar = ing.getCantidad() * cantidadPlatos;
-            ingrediente.setStockActual((int) (ingrediente.getStockActual() - aDescontar));
-            repositorioIngrediente.save(ingrediente);
-        }
-    }
-
-    @Override
     public double calcularPrecioFinal(List<DetallePedido> productos) {
         double precioFinal = 0.0;
         for (DetallePedido producto : productos) {
@@ -132,8 +107,6 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
         return precioFinal;
     }
 
-
-
     @Override
     public Page<Pedido> obtenerTodosLosPedidos(Long restauranteId, Pageable pageable) {
         return repositorioPedido.findByRestauranteId(restauranteId, pageable);
@@ -141,10 +114,13 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
 
     @Override
     public Producto crearPlato(PlatoDTO plato, Restaurante restaurante) {
+        Categoria categoria = repositorioCategoria
+                .findByIdAndRestauranteId(plato.getCategoriaId(), restaurante.getId())
+                .orElseThrow(() -> new RecursoNoEncontradoException("Categoria", plato.getCategoriaId()));
+
         List<ProductoIngrediente> ingredientes = new ArrayList<>();
         if (plato.getIngredientes() != null && !plato.getIngredientes().isEmpty()) {
             for (IngredienteDTO ingredienteDTO : plato.getIngredientes()) {
-                // Verificamos que el ingrediente exista y pertenezca al mismo restaurante
                 Ingrediente ingrediente = repositorioIngrediente
                         .findByIdAndRestauranteId(ingredienteDTO.getIngredienteId(), restaurante.getId())
                         .orElseThrow(() -> new RecursoNoEncontradoException("Ingrediente", ingredienteDTO.getIngredienteId()));
@@ -160,7 +136,7 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
         productoNuevo.setPrecio(plato.getPrecio());
         productoNuevo.setIngredientes(ingredientes);
         productoNuevo.setDescripcion(plato.getDescripcion());
-        productoNuevo.setTipoPlato(plato.getTipoPlato());
+        productoNuevo.setCategoria(categoria);
         productoNuevo.setImagenUrl(plato.getImagenUrl());
         productoNuevo.setTiempoDeCoccion(plato.getTiempoDeCoccion());
         productoNuevo.setRestaurante(restaurante);
@@ -175,10 +151,9 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
         List<DtoIngrediente> listaIngredientes = repositorioIngrediente.obtenerIngredientesOptimizados(restauranteId);
         recursosDTO.setIngredientes(listaIngredientes);
 
-        List<String> listaTiposPlato = Arrays.stream(TipoPlato.values())
-                .map(TipoPlato::name)
-                .toList();
-        recursosDTO.setTiposPlato(listaTiposPlato);
+        List<Categoria> categoriasActivas = repositorioCategoria
+                .findByRestauranteIdAndActivaTrueOrderByOrdenAscNombreAsc(restauranteId);
+        recursosDTO.setCategorias(categoriasActivas);
 
         List<String> listaTiposIngredientes = Arrays.stream(TipoIngrediente.values())
                 .map(TipoIngrediente::name)
@@ -219,6 +194,8 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
             throw new IllegalStateException("Para eliminar un pedido este debe estar en estado PENDIENTE");
         }
 
+        // Devolvemos el stock descontado al crearse el pedido
+        servicioStock.devolverStock(pedido.getDetalles(), restauranteId);
         repositorioPedido.delete(pedido);
     }
 
@@ -236,6 +213,4 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
     public List<Producto> encontrarLos3ProductosMenosVendidos(Long restauranteId) {
         return repositorioProducto.encontrarProductosMenosVendidos(restauranteId, PageRequest.of(0, 3));
     }
-
 }
-
