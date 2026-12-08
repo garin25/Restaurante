@@ -2,6 +2,7 @@ package com.example.restaurante.entidades;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +23,9 @@ public class Producto {
     private List<ProductoIngrediente> ingredientes = new ArrayList<>();
     private Double precio;
     private Double tiempoDeCoccion;
+    @Column(nullable = false)
+    @ColumnDefault("true")
+    private boolean activo = true;
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "categoria_id")

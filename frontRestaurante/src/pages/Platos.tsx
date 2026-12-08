@@ -1,10 +1,12 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from '../api/axiosConfig';
 import { useSearchParams } from 'react-router-dom';
 import type { SendPedido } from '../interfaces/send.pedido.interface';
 import type { Producto } from '../interfaces/producto.interface';
 import { CarruselNativo } from '../components/CarruselNativo';
+import FormPlato from '../components/FormPlato';
+import { EVENTO_EDITAR_PRODUCTO, EVENTO_ELIMINAR_PRODUCTO } from '../components/PlatoCard';
 import { useAuth } from '../context/AuthContext';
 import { agruparProductosPorCategoria } from '../utils/productosPorCategoria';
 import { extraerMensajeError } from '../utils/errorMessage';
@@ -15,6 +17,7 @@ const Platos = () => {
     const queryClient = useQueryClient();
     const [haciendoPedido, setHaciendoPedido] = useState(false);
     const [idPlatosSeleccionados, setIdPlatosSeleccionados] = useState<SendPedido[]>([]);
+    const [productoAEditar, setProductoAEditar] = useState<Producto | null>(null);
     const [searchParams] = useSearchParams();
 
     const slug = searchParams.get('slug');
@@ -32,6 +35,45 @@ const Platos = () => {
             return response.data;
         }
     });
+
+    const eliminarProductoMutation = useMutation({
+        mutationFn: async (id: number) => {
+            await api.delete(`/api/rest/productos/${id}`);
+        },
+        onSuccess: (_, idEliminado) => {
+            if (productoAEditar?.id === idEliminado) {
+                setProductoAEditar(null);
+            }
+            queryClient.invalidateQueries({ queryKey: ['platos', tenantKey] });
+            toast.success('Producto eliminado');
+        },
+        onError: (error: unknown) => {
+            console.error('Error al eliminar producto:', error);
+            toast.error(extraerMensajeError(error, 'No se pudo eliminar el producto'));
+        },
+    });
+    const eliminarProducto = eliminarProductoMutation.mutate;
+
+    useEffect(() => {
+        const handleEditar = (event: Event) => {
+            const producto = (event as CustomEvent<Producto>).detail;
+            setProductoAEditar(producto);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+        const handleEliminar = (event: Event) => {
+            const id = (event as CustomEvent<number>).detail;
+            if (window.confirm('¿Estás seguro de que querés eliminar este producto?')) {
+                eliminarProducto(id);
+            }
+        };
+
+        window.addEventListener(EVENTO_EDITAR_PRODUCTO, handleEditar);
+        window.addEventListener(EVENTO_ELIMINAR_PRODUCTO, handleEliminar);
+        return () => {
+            window.removeEventListener(EVENTO_EDITAR_PRODUCTO, handleEditar);
+            window.removeEventListener(EVENTO_ELIMINAR_PRODUCTO, handleEliminar);
+        };
+    }, [eliminarProducto]);
 
     const confirmarPedido = async () => {
         setHaciendoPedido(false);
@@ -85,6 +127,12 @@ const Platos = () => {
 
     return (
         <div className="w-full overflow-hidden box-border">
+            {productoAEditar && (
+                <FormPlato
+                    productoAEditar={productoAEditar}
+                    onCancelEdit={() => setProductoAEditar(null)}
+                />
+            )}
             {idPlatosSeleccionados.length > 0 && (
                 <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
                     <h2 className="text-lg font-bold mb-3">Platos en el pedido:</h2>

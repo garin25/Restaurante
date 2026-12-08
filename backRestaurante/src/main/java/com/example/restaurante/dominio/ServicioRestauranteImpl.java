@@ -49,7 +49,7 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
 
     @Override
     public List<Producto> getPlatos(Long restauranteId) {
-        List<Producto> productos = repositorioProducto.findByRestauranteId(restauranteId);
+        List<Producto> productos = repositorioProducto.findByRestauranteIdAndActivoTrue(restauranteId);
         List<Producto> platosDisponibles = new ArrayList<>();
         for (Producto producto : productos) {
             if (servicioStock.hayStockPara(producto.getIngredientes(), 1)) {
@@ -142,6 +142,55 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
         productoNuevo.setRestaurante(restaurante);
 
         return repositorioProducto.save(productoNuevo);
+    }
+
+    public Producto editarProducto(Long id, PlatoDTO plato, Restaurante restaurante) {
+        Producto producto = repositorioProducto
+                .findByIdAndRestauranteIdAndActivoTrue(id, restaurante.getId())
+                .orElseThrow(() -> new RecursoNoEncontradoException("Producto", id));
+
+        Categoria categoria = repositorioCategoria
+                .findByIdAndRestauranteId(plato.getCategoriaId(), restaurante.getId())
+                .orElseThrow(() -> new RecursoNoEncontradoException("Categoria", plato.getCategoriaId()));
+
+        producto.setNombre(plato.getNombre());
+        producto.setDescripcion(plato.getDescripcion());
+        producto.setPrecio(plato.getPrecio());
+        producto.setCategoria(categoria);
+        producto.setImagenUrl(plato.getImagenUrl());
+        producto.setTiempoDeCoccion(plato.getTiempoDeCoccion());
+
+        List<ProductoIngrediente> ingredientesActualizados = construirIngredientes(plato, restaurante.getId());
+        producto.getIngredientes().clear();
+        producto.getIngredientes().addAll(ingredientesActualizados);
+
+        return repositorioProducto.save(producto);
+    }
+
+    public Producto eliminarProducto(Long id, Restaurante restaurante) {
+        Producto producto = repositorioProducto
+                .findByIdAndRestauranteIdAndActivoTrue(id, restaurante.getId())
+                .orElseThrow(() -> new RecursoNoEncontradoException("Producto", id));
+        producto.setActivo(false);
+        return repositorioProducto.save(producto);
+    }
+
+    private List<ProductoIngrediente> construirIngredientes(PlatoDTO plato, Long restauranteId) {
+        List<ProductoIngrediente> ingredientes = new ArrayList<>();
+        if (plato.getIngredientes() != null) {
+            for (IngredienteDTO ingredienteDTO : plato.getIngredientes()) {
+                Ingrediente ingrediente = repositorioIngrediente
+                        .findByIdAndRestauranteId(ingredienteDTO.getIngredienteId(), restauranteId)
+                        .orElseThrow(() -> new RecursoNoEncontradoException(
+                                "Ingrediente", ingredienteDTO.getIngredienteId()));
+
+                ProductoIngrediente productoIngrediente = new ProductoIngrediente();
+                productoIngrediente.setIngrediente(ingrediente);
+                productoIngrediente.setCantidad(ingredienteDTO.getCantidad());
+                ingredientes.add(productoIngrediente);
+            }
+        }
+        return ingredientes;
     }
 
     @Override

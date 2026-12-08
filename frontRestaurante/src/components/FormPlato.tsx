@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/axiosConfig';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,7 +8,7 @@ import toast from 'react-hot-toast';
 import { Upload } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { extraerMensajeError } from '../utils/errorMessage';
-import type { Categoria } from '../interfaces/producto.interface';
+import type { Categoria, Producto } from '../interfaces/producto.interface';
 
 const ingredienteCantidadSchema = z.object({
     ingredienteId: z.number().min(1, 'Selecciona un ingrediente'),
@@ -27,7 +27,12 @@ const productoSchema = z.object({
 
 type ProductoFormData = z.infer<typeof productoSchema>;
 
-const FormPlato = () => {
+interface FormPlatoProps {
+    productoAEditar?: Producto | null;
+    onCancelEdit?: () => void;
+}
+
+const FormPlato = ({ productoAEditar, onCancelEdit }: FormPlatoProps) => {
     const { user } = useAuth();
     const queryClient = useQueryClient();
     const [subiendoImagen, setSubiendoImagen] = useState(false);
@@ -56,6 +61,31 @@ const FormPlato = () => {
         control,
         name: 'ingredientes',
     });
+
+    useEffect(() => {
+        if (!productoAEditar) {
+            reset({
+                ingredientes: [],
+                tiempoDeCoccion: 0,
+                categoriaId: 0,
+                imagenUrl: '',
+            });
+            return;
+        }
+
+        reset({
+            nombre: productoAEditar.nombre,
+            descripcion: productoAEditar.descripcion,
+            precio: productoAEditar.precio,
+            categoriaId: productoAEditar.categoria?.id ?? 0,
+            imagenUrl: productoAEditar.imagenUrl ?? '',
+            tiempoDeCoccion: productoAEditar.tiempoDeCoccion ?? 0,
+            ingredientes: (productoAEditar.ingredientes ?? []).map((ingrediente) => ({
+                ingredienteId: ingrediente.ingrediente.id,
+                cantidad: ingrediente.cantidad,
+            })),
+        });
+    }, [productoAEditar, reset]);
 
     const { data, isLoading, isError } = useQuery({
         queryKey: ['recursos', user?.restauranteId],
@@ -88,24 +118,30 @@ const FormPlato = () => {
         }
     };
 
-    const crearPlatoMutation = useMutation({
-        mutationFn: async (nuevoPlato: ProductoFormData) => {
-            const response = await api.post('/api/rest/platos', nuevoPlato);
+    const guardarPlatoMutation = useMutation({
+        mutationFn: async (plato: ProductoFormData) => {
+            const response = productoAEditar
+                ? await api.put(`/api/rest/productos/${productoAEditar.id}`, plato)
+                : await api.post('/api/rest/platos', plato);
             return response.data;
         },
         onSuccess: () => {
-            toast.success('¡Plato creado con éxito!');
-            reset();
+            toast.success(productoAEditar ? '¡Plato actualizado con éxito!' : '¡Plato creado con éxito!');
+            if (productoAEditar) {
+                onCancelEdit?.();
+            } else {
+                reset();
+            }
             queryClient.invalidateQueries({ queryKey: ['platos', user?.restauranteId] });
         },
         onError: (error: unknown) => {
-            console.error('Error al crear plato:', error);
-            toast.error(extraerMensajeError(error, 'Hubo un error al crear el plato'));
+            console.error('Error al guardar plato:', error);
+            toast.error(extraerMensajeError(error, 'Hubo un error al guardar el plato'));
         },
     });
 
     const onSubmit = (formData: ProductoFormData) => {
-        crearPlatoMutation.mutate(formData);
+        guardarPlatoMutation.mutate(formData);
     };
 
     if (isLoading) return <p className="text-center p-8 text-slate-500 font-bold">Cargando Recursos...</p>;
@@ -115,7 +151,20 @@ const FormPlato = () => {
 
     return (
         <div className="max-w-3xl mx-auto p-6 bg-white rounded-xl shadow-md mb-8">
-            <h1 className="text-3xl font-bold mb-6 text-slate-800">Crear Nuevo Plato</h1>
+            <div className="flex items-center justify-between gap-4 mb-6">
+                <h1 className="text-3xl font-bold text-slate-800">
+                    {productoAEditar ? `Editar Plato: ${productoAEditar.nombre}` : 'Crear Nuevo Plato'}
+                </h1>
+                {productoAEditar && (
+                    <button
+                        type="button"
+                        onClick={onCancelEdit}
+                        className="shrink-0 rounded-md bg-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-300"
+                    >
+                        Cancelar edición
+                    </button>
+                )}
+            </div>
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -291,14 +340,18 @@ const FormPlato = () => {
 
                 <button
                     type="submit"
-                    disabled={isSubmitting || subiendoImagen}
+                    disabled={isSubmitting || guardarPlatoMutation.isPending || subiendoImagen}
                     className={`w-full py-3 px-4 rounded-md text-white font-bold transition-colors ${
-                        isSubmitting || subiendoImagen
+                        isSubmitting || guardarPlatoMutation.isPending || subiendoImagen
                             ? 'bg-orange-300 cursor-not-allowed'
                             : 'bg-orange-500 hover:bg-orange-600'
                     }`}
                 >
-                    {isSubmitting ? 'Guardando...' : 'Guardar Plato'}
+                    {isSubmitting || guardarPlatoMutation.isPending
+                        ? 'Guardando...'
+                        : productoAEditar
+                            ? 'Guardar Cambios'
+                            : 'Guardar Plato'}
                 </button>
             </form>
         </div>

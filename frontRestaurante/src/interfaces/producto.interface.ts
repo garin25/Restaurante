@@ -6,12 +6,23 @@ export interface Categoria {
     activa: boolean;
 }
 
+export interface IngredienteProducto {
+    id: number;
+    nombre: string;
+}
+
+export interface ProductoIngrediente {
+    id: number;
+    cantidad: number;
+    ingrediente: IngredienteProducto;
+}
+
 export interface Producto {
     id: number;
     nombre: string;
     imagenUrl?: string;
     descripcion: string;
-    ingredientes: string[];
+    ingredientes: ProductoIngrediente[];
     precio: number;
     tiempoDeCoccion: number;
     categoria: Categoria | null;

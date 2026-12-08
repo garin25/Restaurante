@@ -1,6 +1,11 @@
 import { useState } from "react"
+import { Pencil, Trash2 } from "lucide-react"
 import type { Producto } from "../interfaces/producto.interface"
 import type { SendPedido } from "../interfaces/send.pedido.interface"
+import { useAuth } from "../context/AuthContext"
+
+export const EVENTO_EDITAR_PRODUCTO = 'restaurante:editar-producto';
+export const EVENTO_ELIMINAR_PRODUCTO = 'restaurante:eliminar-producto';
 
 interface Props {
     plato: Producto,
@@ -9,8 +14,10 @@ interface Props {
     agregarProducto: (producto: SendPedido) => void
 }
 const PlatoCard = ({ plato, haciendoPedido, agregandoAlPedido, agregarProducto }: Props) => {
+    const { user } = useAuth();
     const [mostrarInput, setMostrarInput] = useState(false);
     const [cantidad, setCantidad] = useState<number>(1);
+    const esAdmin = user?.rolPrincipal === 'ROLE_ADMIN';
 
     const handleCantidad = (e: React.ChangeEvent<HTMLInputElement>) => {
         // Update the state with the new value from the input field
@@ -60,6 +67,29 @@ const PlatoCard = ({ plato, haciendoPedido, agregandoAlPedido, agregarProducto }
                     <p className="text-sm text-slate-500 mb-4 line-clamp-2 flex-grow">
                         {plato.descripcion}
                     </p>
+
+                    {esAdmin && (
+                        <div className="flex gap-2 mb-3">
+                            <button
+                                type="button"
+                                aria-label={`Editar ${plato.nombre}`}
+                                onClick={() => window.dispatchEvent(new CustomEvent(EVENTO_EDITAR_PRODUCTO, { detail: plato }))}
+                                className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                            >
+                                <Pencil className="h-3.5 w-3.5" />
+                                Editar
+                            </button>
+                            <button
+                                type="button"
+                                aria-label={`Eliminar ${plato.nombre}`}
+                                onClick={() => window.dispatchEvent(new CustomEvent(EVENTO_ELIMINAR_PRODUCTO, { detail: plato.id }))}
+                                className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                            >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Eliminar
+                            </button>
+                        </div>
+                    )}
 
                     {/* ZONA DE INPUT Y BOTÓN (Aparece cuando mostrarInput es true) */}
                     {mostrarInput && (

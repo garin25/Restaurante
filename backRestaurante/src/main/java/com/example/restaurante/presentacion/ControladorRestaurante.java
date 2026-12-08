@@ -87,6 +87,24 @@ public class ControladorRestaurante {
         return ResponseEntity.ok(servicioRestaurante.crearPlato(plato, usuario.getRestaurante()));
     }
 
+    @PutMapping("/productos/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
+    public ResponseEntity<?> editarProducto(
+            @PathVariable Long id,
+            @RequestBody @Valid PlatoDTO plato,
+            Authentication authentication) {
+        Usuario usuario = getUsuarioAutenticado(authentication);
+        return ResponseEntity.ok(servicioRestaurante.editarProducto(id, plato, usuario.getRestaurante()));
+    }
+
+    @DeleteMapping("/productos/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
+    public ResponseEntity<Void> eliminarProducto(@PathVariable Long id, Authentication authentication) {
+        Usuario usuario = getUsuarioAutenticado(authentication);
+        servicioRestaurante.eliminarProducto(id, usuario.getRestaurante());
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/pedido")
     public ResponseEntity<?> hacerPedido(
             @RequestBody @Valid PedidoDTO pedidoDTO,
