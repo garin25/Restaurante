@@ -109,4 +109,13 @@ public class ControladorPublico {
                 repositorioPedido.findByRestauranteIdAndSesionMesaIdOrderByFechaDescIdDesc(restauranteId, sesionMesaId)
         );
     }
+
+    @PostMapping("/mesas/{sesionMesaId}/pedir-cuenta")
+    public ResponseEntity<List<Pedido>> pedirCuenta(
+            @PathVariable Long restauranteId,
+            @PathVariable String sesionMesaId) {
+        return ResponseEntity.ok(
+                servicioRestaurante.solicitarCuentaPorSesionMesa(restauranteId, sesionMesaId)
+        );
+    }
 }

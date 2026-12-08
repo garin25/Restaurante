@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { UtensilsCrossed } from 'lucide-react';
+import { ReceiptText, UtensilsCrossed, X } from 'lucide-react';
 import type { Pedido } from "../interfaces/pedido.interface"
 import { api } from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
@@ -42,11 +42,13 @@ const ProductoThumbnail = ({ imagenUrl, nombre }: ProductoThumbnailProps) => {
 
 interface Props {
     pedido: Pedido,
+    cuentaSolicitada?: boolean,
 }
-const PedidoCard = ({ pedido}: Props) => {
+const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
     const { user } = useAuth();
      const navigate = useNavigate();
     const queryClient = useQueryClient();
+    const [mostrarCuenta, setMostrarCuenta] = useState(false);
     /*const clase = pedido.estado === "PENDIENTE" ?  "bg-red-100" : pedido.estado === "EN_COCINA" ? "bg-yellow-100" : pedido.estado === "LISTO" ? "bg-green-100" : "bg-gray-100";*/
     
     const cocinarPedido = async ()=>{
@@ -107,6 +109,23 @@ const PedidoCard = ({ pedido}: Props) => {
 
     // 2. BUSCAMOS EL COLOR (Si el estado no existe en el diccionario, usamos slate-800 por defecto)
     const colorCabecera = estilosPorEstado[pedido.estado] || "bg-slate-800 text-white";
+    const puedeVerCuenta =
+        user?.rolPrincipal === "ROLE_ADMIN" || user?.rolPrincipal === "ROLE_CAMARERO";
+    const pedidoListo = pedido.estado === "LISTO" || pedido.estado === "ENTREGADO";
+    const detallesCuenta = pedido.detalles.map((detalle) => {
+        const subtotal = Number.isFinite(detalle.subtotal)
+            ? detalle.subtotal
+            : detalle.producto.precio * detalle.cantidad;
+        return {
+            ...detalle,
+            subtotal,
+            precioUnitario: detalle.cantidad > 0
+                ? subtotal / detalle.cantidad
+                : detalle.producto.precio,
+        };
+    });
+    const totalCuenta = detallesCuenta.reduce((total, detalle) => total + detalle.subtotal, 0);
+    const formatoDinero = (monto: number) => `$${monto.toFixed(2)}`;
 
     return (
         <div className={`flex flex-col bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden transition-all hover:shadow-md`}>
@@ -118,6 +137,14 @@ const PedidoCard = ({ pedido}: Props) => {
                     {pedido.numeroMesa != null && (
                         <span className="bg-white text-slate-900 border border-white/80 px-2.5 py-1 rounded-full text-xs font-extrabold tracking-wide shadow-sm">
                             Mesa #{pedido.numeroMesa}
+                        </span>
+                    )}
+                    {(cuentaSolicitada || pedido.cuentaSolicitada === true) && (
+                        <span
+                            role="status"
+                            className="bg-amber-300 text-amber-950 border border-amber-100 px-2.5 py-1 rounded-full text-xs font-extrabold tracking-wide shadow-sm"
+                        >
+                            💳 Pidió la cuenta
                         </span>
                     )}
                 </div>
@@ -157,6 +184,16 @@ const PedidoCard = ({ pedido}: Props) => {
             {/* BOTONERA */}
             <div className="bg-slate-50 p-4 border-t border-slate-100 mt-auto">
                 <div className="grid gap-2">
+                    {puedeVerCuenta && pedidoListo && (
+                        <button
+                            type="button"
+                            onClick={() => setMostrarCuenta(true)}
+                            className="bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition-colors flex justify-center items-center gap-2"
+                        >
+                            <ReceiptText className="w-5 h-5" />
+                            Ver Cuenta
+                        </button>
+                    )}
                     {(user?.rolPrincipal === "ROLE_ADMIN" || user?.rolPrincipal === "ROLE_CAMARERO") && pedido.estado === "PENDIENTE" && (
                         <button 
                             className="bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition-transform active:scale-95 flex justify-center items-center gap-2" 
@@ -200,6 +237,74 @@ const PedidoCard = ({ pedido}: Props) => {
                     )}
                 </div>
             </div>
+
+            {mostrarCuenta && (
+                <div
+                    className="fixed inset-0 z-50 bg-slate-950/60 p-4 flex items-center justify-center"
+                    onClick={() => setMostrarCuenta(false)}
+                >
+                    <section
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby={`cuenta-pedido-${pedido.id}`}
+                        className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <header className="flex items-center justify-between p-5 border-b border-slate-200">
+                            <div>
+                                <h2 id={`cuenta-pedido-${pedido.id}`} className="text-xl font-black text-slate-900">
+                                    Cuenta · Pedido #{pedido.id}
+                                </h2>
+                                {pedido.numeroMesa != null && (
+                                    <p className="text-sm text-slate-500">Mesa #{pedido.numeroMesa}</p>
+                                )}
+                            </div>
+                            <button
+                                type="button"
+                                aria-label="Cerrar cuenta"
+                                onClick={() => setMostrarCuenta(false)}
+                                className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </header>
+                        <div className="p-5">
+                            <div className="space-y-3">
+                                {detallesCuenta.map((detalle) => (
+                                    <div key={detalle.id} className="flex justify-between gap-4 text-sm">
+                                        <div>
+                                            <p className="font-bold text-slate-800">
+                                                {detalle.cantidad} x {detalle.producto.nombre}
+                                            </p>
+                                            <p className="text-xs text-slate-500">
+                                                Unitario: {formatoDinero(detalle.precioUnitario)}
+                                            </p>
+                                        </div>
+                                        <span className="font-semibold text-slate-800 whitespace-nowrap">
+                                            {formatoDinero(detalle.subtotal)}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="mt-5 border-t-2 border-dashed border-slate-300 pt-4 flex justify-between items-center">
+                                <span className="font-bold text-slate-600">Total en efectivo</span>
+                                <span className="text-2xl font-black text-slate-900">
+                                    {formatoDinero(totalCuenta)}
+                                </span>
+                            </div>
+                        </div>
+                        <footer className="bg-slate-50 p-4 border-t border-slate-100">
+                            <button
+                                type="button"
+                                onClick={() => setMostrarCuenta(false)}
+                                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-xl transition-colors"
+                            >
+                                Cerrar cuenta
+                            </button>
+                        </footer>
+                    </section>
+                </div>
+            )}
         </div>
     );
 }

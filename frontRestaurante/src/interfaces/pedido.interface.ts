@@ -15,11 +15,22 @@ export interface Pedido {
     fecha: string;
     numeroMesa?: number | null;
     sesionMesaId?: string | null;
+    cuentaSolicitada?: boolean;
     minutosDemoraEstimada?: number;
     usuario?: {
         id?: number;
         username: string;
     };
+}
+
+export interface SolicitudCuentaEfectivo {
+    tipo: 'SOLICITUD_CUENTA_EFECTIVO';
+    restauranteId: number;
+    numeroMesa: number;
+    sesionMesaId: string;
+    total: number;
+    mensaje: string;
+    timestamp: string;
 }
 /*public class DetallePedido {
 @Id

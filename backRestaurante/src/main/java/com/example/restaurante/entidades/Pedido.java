@@ -35,6 +35,9 @@ public class Pedido {
     @Column(nullable = true)
     private String sesionMesaId;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean cuentaSolicitada = false;
+
     @Column(nullable = true)
     private Integer minutosDemoraEstimada = 15;
 

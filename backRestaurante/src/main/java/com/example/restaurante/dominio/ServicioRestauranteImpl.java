@@ -117,6 +117,36 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
         return repositorioPedido.findByRestauranteId(restauranteId, pageable);
     }
 
+    @Override
+    @Transactional
+    public List<Pedido> solicitarCuentaPorSesionMesa(Long restauranteId, String sesionMesaId) {
+        List<Pedido> pedidosActivos = repositorioPedido
+                .findByRestauranteIdAndSesionMesaIdOrderByFechaDescIdDesc(restauranteId, sesionMesaId)
+                .stream()
+                .filter(pedido -> pedido.getEstado() == EstadoPedido.PENDIENTE
+                        || pedido.getEstado() == EstadoPedido.EN_COCINA
+                        || pedido.getEstado() == EstadoPedido.LISTO)
+                .toList();
+
+        List<Pedido> pedidosNuevosParaGuardar = new ArrayList<>();
+        for (Pedido pedido : pedidosActivos) {
+            if (!pedido.isCuentaSolicitada()) {
+                pedido.setCuentaSolicitada(true);
+                pedidosNuevosParaGuardar.add(pedido);
+            }
+        }
+
+        List<Pedido> pedidosActualizados = repositorioPedido.saveAll(pedidosNuevosParaGuardar);
+        for (Pedido pedido : pedidosActualizados) {
+            messagingTemplate.convertAndSend(
+                    "/topic/restaurante/" + restauranteId + "/pedidos",
+                    pedido
+            );
+        }
+
+        return pedidosActivos;
+    }
+
     public Pedido actualizarDemoraPedido(Long pedidoId, Long restauranteId, Integer minutosExtra) {
         if (minutosExtra == null || minutosExtra <= 0) {
             throw new IllegalArgumentException("Los minutos extra deben ser mayores a cero");

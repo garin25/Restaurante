@@ -154,6 +154,25 @@ const CartaQR = () => {
         },
     });
 
+    const solicitarCuentaMutation = useMutation({
+        mutationFn: async () => {
+            const res = await api.post(
+                `/api/public/restaurantes/${restauranteId}/mesas/${encodeURIComponent(sesionMesaId)}/pedir-cuenta`
+            );
+            return res.data as Pedido[];
+        },
+        onSuccess: (pedidosActualizados) => {
+            queryClient.setQueryData<Pedido[]>(
+                ['pedidos-mesa', restauranteId, sesionMesaId],
+                pedidosActualizados
+            );
+            toast.success('El camarero ya fue avisado. Gracias.');
+        },
+        onError: (err: unknown) => {
+            toast.error(extraerMensajeError(err, 'No se pudo avisar al camarero'));
+        },
+    });
+
     const agregarAlCarrito = (producto: Producto) => {
         setCarrito((prev) => {
             const existente = prev.find((item) => item.producto.id === producto.id);
@@ -192,13 +211,28 @@ const CartaQR = () => {
     const productosFiltrados = !carta?.productos
         ? []
         : categoriaSeleccionada === 'TODAS'
-          ? carta.productos
-          : carta.productos.filter((p) => p.categoria?.id === categoriaSeleccionada);
+            ? carta.productos
+            : carta.productos.filter((p) => p.categoria?.id === categoriaSeleccionada);
 
     const totalItems = carrito.reduce((acc, item) => acc + item.cantidad, 0);
     const totalPrecio = carrito.reduce(
         (acc, item) => acc + item.cantidad * item.producto.precio,
         0
+    );
+    const pedidosActivosMesa = pedidosMesa.filter((pedido) => pedido.estado !== 'CANCELADO');
+    const itemsCuenta = pedidosActivosMesa.flatMap((pedido) =>
+        pedido.detalles.map((detalle) => ({
+            ...detalle,
+            pedidoId: pedido.id,
+            subtotal: Number.isFinite(detalle.subtotal)
+                ? detalle.subtotal
+                : detalle.producto.precio * detalle.cantidad,
+        }))
+    );
+    const totalCuenta = itemsCuenta.reduce((total, item) => total + item.subtotal, 0);
+    const cuentaSolicitada = pedidosMesa.some((pedido) => pedido.cuentaSolicitada === true);
+    const hayPedidoListo = pedidosActivosMesa.some(
+        (pedido) => pedido.estado === 'LISTO' || pedido.estado === 'ENTREGADO'
     );
 
     if (isLoading) {
@@ -238,13 +272,13 @@ const CartaQR = () => {
 
             <main className="max-w-2xl mx-auto px-4 pt-4 space-y-6">
                 {/* Pedidos activos de esta mesa */}
-                {pedidosMesa.length > 0 && (
+                {pedidosActivosMesa.length > 0 && (
                     <section className="space-y-2">
                         <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wider">
                             Tus Pedidos en esta Mesa
                         </h2>
                         <div className="space-y-2">
-                            {pedidosMesa.map((pedido) => {
+                            {pedidosActivosMesa.map((pedido) => {
                                 const badge = ESTADOS_COMENSAL[pedido.estado] ?? {
                                     label: pedido.estado,
                                     clase: 'bg-slate-200 text-slate-700',
@@ -278,6 +312,53 @@ const CartaQR = () => {
                                 );
                             })}
                         </div>
+                        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+                            <h3 className="font-extrabold text-slate-900">Tu Cuenta</h3>
+                            <div className="divide-y divide-slate-100">
+                                {itemsCuenta.map((item) => (
+                                    <div key={`${item.pedidoId}-${item.id}`} className="py-2 flex justify-between gap-3 text-sm">
+                                        <span className="text-slate-700">
+                                            {item.cantidad} x {item.producto.nombre}
+                                            <span className="block text-xs text-slate-400">
+                                                Pedido #{item.pedidoId}
+                                            </span>
+                                        </span>
+                                        <span className="font-semibold text-slate-800 whitespace-nowrap">
+                                            ${item.subtotal.toFixed(2)}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="border-t border-slate-200 pt-3 flex justify-between items-center">
+                                <span className="font-bold text-slate-700">Total a pagar</span>
+                                <span className="text-xl font-black text-slate-900">
+                                    ${totalCuenta.toFixed(2)}
+                                </span>
+                            </div>
+                            {hayPedidoListo ? (
+                                <button
+                                    type="button"
+                                    disabled={solicitarCuentaMutation.isPending || cuentaSolicitada || totalCuenta <= 0}
+                                    onClick={() => solicitarCuentaMutation.mutate()}
+                                    className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold py-3 rounded-xl transition-colors"
+                                >
+                                    {cuentaSolicitada
+                                        ? 'Cuenta solicitada'
+                                        : solicitarCuentaMutation.isPending
+                                            ? 'Avisando al camarero...'
+                                            : 'Pedir la cuenta (Efectivo)'}
+                                </button>
+                            ) : (
+                                <p className="text-xs text-slate-500 text-center">
+                                    Podrás pedir la cuenta cuando tu pedido esté listo.
+                                </p>
+                            )}
+                            {cuentaSolicitada && (
+                                <p role="status" className="text-sm text-emerald-700 font-semibold text-center">
+                                    El camarero ya fue avisado y se acercará a tu mesa.
+                                </p>
+                            )}
+                        </div>
                     </section>
                 )}
 
@@ -286,11 +367,10 @@ const CartaQR = () => {
                     <button
                         type="button"
                         onClick={() => setCategoriaSeleccionada('TODAS')}
-                        className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${
-                            categoriaSeleccionada === 'TODAS'
-                                ? 'bg-slate-900 text-white'
-                                : 'bg-white text-slate-700 border border-slate-200'
-                        }`}
+                        className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${categoriaSeleccionada === 'TODAS'
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-white text-slate-700 border border-slate-200'
+                            }`}
                     >
                         Todas
                     </button>
@@ -299,11 +379,10 @@ const CartaQR = () => {
                             key={cat.id}
                             type="button"
                             onClick={() => setCategoriaSeleccionada(cat.id)}
-                            className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${
-                                categoriaSeleccionada === cat.id
-                                    ? 'bg-slate-900 text-white'
-                                    : 'bg-white text-slate-700 border border-slate-200'
-                            }`}
+                            className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${categoriaSeleccionada === cat.id
+                                ? 'bg-slate-900 text-white'
+                                : 'bg-white text-slate-700 border border-slate-200'
+                                }`}
                         >
                             {cat.nombre}
                         </button>

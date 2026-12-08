@@ -1,17 +1,29 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useInView } from 'react-intersection-observer'; // <-- EL SENSOR
 import { api } from '../api/axiosConfig';
-import type { Pedido } from '../interfaces/pedido.interface';
+import type { Pedido, SolicitudCuentaEfectivo } from '../interfaces/pedido.interface';
 import PedidoCard from '../components/PedidoCard';
 import { useAuth } from '../context/AuthContext';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import toast from 'react-hot-toast';
 
+const obtenerClaveMesa = (sesionMesaId?: string | null, numeroMesa?: number | null) => {
+    if (sesionMesaId) return `sesion:${sesionMesaId}`;
+    if (numeroMesa != null) return `mesa:${numeroMesa}`;
+    return null;
+};
+
+const ESTADOS_CUENTA_CERRADA = new Set(['COBRADO', 'PAGADO', 'CERRADO', 'CANCELADO']);
+
 const Pedidos = () => {
     const { user } = useAuth();
     const queryClient = useQueryClient();
+    const [mesasConCuentaSolicitada, setMesasConCuentaSolicitada] = useState<Set<string>>(
+        () => new Set()
+    );
+    const alertasCuentaMostradas = useRef(new Set<string>());
 
     // 1. Configuramos el "Sensor de Fondo"
     const { ref: sensorRef, inView } = useInView({
@@ -51,20 +63,27 @@ const Pedidos = () => {
     const baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080';
 
     const pedidosCargados: Pedido[] = data?.pages.flatMap((page) => page.content) ?? [];
+    const obtenerPrioridadCamarero = (pedido: Pedido): number => {
+        const claveMesa = obtenerClaveMesa(pedido.sesionMesaId, pedido.numeroMesa);
+        const pidioCuenta =
+            pedido.cuentaSolicitada === true ||
+            (claveMesa != null && mesasConCuentaSolicitada.has(claveMesa));
+
+        if (pedido.estado === 'PENDIENTE') return 0;
+        if (pidioCuenta) return 1;
+        if (pedido.estado === 'ENTREGADO' || pedido.estado === 'LISTO') return 2;
+        if (pedido.estado === 'EN_COCINA') return 3;
+        return 4;
+    };
     const pedidosVisibles = user?.rolPrincipal === 'ROLE_COCINERO'
         ? pedidosCargados.filter((pedido) => pedido.estado === 'EN_COCINA')
         : user?.rolPrincipal === 'ROLE_CAMARERO' || user?.rolPrincipal === 'ROLE_ADMIN'
             ? pedidosCargados
                 .map((pedido, index) => ({ pedido, index }))
-                .sort((a, b) => {
-                    const prioridad: Record<string, number> = {
-                        PENDIENTE: 0,
-                        ENTREGADO: 1,
-                        EN_COCINA: 2,
-                    };
-                    return (prioridad[a.pedido.estado] ?? 3) - (prioridad[b.pedido.estado] ?? 3)
-                        || a.index - b.index;
-                })
+                .sort((a, b) =>
+                    obtenerPrioridadCamarero(a.pedido) - obtenerPrioridadCamarero(b.pedido)
+                    || a.index - b.index
+                )
                 .map(({ pedido }) => pedido)
             : pedidosCargados;
 
@@ -82,9 +101,44 @@ const Pedidos = () => {
                 stompClient.subscribe(`/topic/restaurante/${user.restauranteId}/pedidos`, (mensaje) => {
 
                     const pedidoActualizado: Pedido = JSON.parse(mensaje.body);
+                    if (ESTADOS_CUENTA_CERRADA.has(pedidoActualizado.estado)) {
+                        const claveMesa = obtenerClaveMesa(
+                            pedidoActualizado.sesionMesaId,
+                            pedidoActualizado.numeroMesa
+                        );
+                        if (claveMesa) {
+                            alertasCuentaMostradas.current.delete(claveMesa);
+                            setMesasConCuentaSolicitada((prev) => {
+                                if (!prev.has(claveMesa)) return prev;
+                                const siguiente = new Set(prev);
+                                siguiente.delete(claveMesa);
+                                return siguiente;
+                            });
+                        }
+                    }
+
                     const cacheInfinita = queryClient.getQueryData<any>(queryKeyActual);
                     const todosLosPedidosCargados = cacheInfinita?.pages.flatMap((page: any) => page.content) || [];
                     const pedidoAnterior = todosLosPedidosCargados.find((p: Pedido) => p.id === pedidoActualizado.id);
+                    const claveMesa = obtenerClaveMesa(
+                        pedidoActualizado.sesionMesaId,
+                        pedidoActualizado.numeroMesa
+                    );
+
+                    if (pedidoActualizado.cuentaSolicitada && claveMesa) {
+                        setMesasConCuentaSolicitada((prev) => new Set(prev).add(claveMesa));
+                        if (!pedidoAnterior?.cuentaSolicitada && !alertasCuentaMostradas.current.has(claveMesa)) {
+                            alertasCuentaMostradas.current.add(claveMesa);
+                            toast(
+                                `Mesa #${pedidoActualizado.numeroMesa ?? '—'} pide la cuenta en efectivo`,
+                                {
+                                    icon: '💵',
+                                    duration: 8000,
+                                    style: { borderRadius: '10px', background: '#064e3b', color: '#fff' },
+                                }
+                            );
+                        }
+                    }
 
                     // --- LÓGICA DE NOTIFICACIONES ---
                     const sonido = new Audio('./media/notification.mp3');
@@ -138,6 +192,21 @@ const Pedidos = () => {
                         }
                     });
                 });
+
+                stompClient.subscribe(`/topic/restaurante/${user.restauranteId}/alertas`, (mensaje) => {
+                    const alerta: SolicitudCuentaEfectivo = JSON.parse(mensaje.body);
+                    if (alerta.tipo === 'SOLICITUD_CUENTA_EFECTIVO') {
+                        const claveMesa = obtenerClaveMesa(alerta.sesionMesaId, alerta.numeroMesa);
+                        if (claveMesa) {
+                            setMesasConCuentaSolicitada((prev) => new Set(prev).add(claveMesa));
+                        }
+                        toast(alerta.mensaje, {
+                            icon: '💵',
+                            duration: 8000,
+                            style: { borderRadius: '10px', background: '#064e3b', color: '#fff' },
+                        });
+                    }
+                });
             },
             onStompError: (frame) => console.error('❌ Error de STOMP:', frame),
         });
@@ -160,7 +229,14 @@ const Pedidos = () => {
             {data && (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                     {pedidosVisibles.map((pedido) => (
-                        <PedidoCard key={pedido.id} pedido={pedido} />
+                        <PedidoCard
+                            key={pedido.id}
+                            pedido={pedido}
+                            cuentaSolicitada={pedido.cuentaSolicitada === true
+                                || mesasConCuentaSolicitada.has(
+                                    obtenerClaveMesa(pedido.sesionMesaId, pedido.numeroMesa) ?? ''
+                                )}
+                        />
                     ))}
                 </div>
             )}

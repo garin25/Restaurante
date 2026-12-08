@@ -23,6 +23,8 @@ public interface ServicioRestaurante {
 
     Page<Pedido> obtenerTodosLosPedidos(Long restauranteId, Pageable pageable);
 
+    List<Pedido> solicitarCuentaPorSesionMesa(Long restauranteId, String sesionMesaId);
+
     Producto crearPlato(PlatoDTO plato, Restaurante restaurante);
 
     RecursosDTO getRecursos(Long restauranteId);
