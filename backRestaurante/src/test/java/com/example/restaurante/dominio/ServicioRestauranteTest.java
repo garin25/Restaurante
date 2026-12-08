@@ -4,6 +4,7 @@ import com.example.restaurante.dto.PlatoDTO;
 import com.example.restaurante.entidades.*;
 import com.example.restaurante.entidades.enums.RolNombre;
 import com.example.restaurante.entidades.estado.EstadoPedido;
+import com.example.restaurante.excepciones.RecursoNoEncontradoException;
 import com.example.restaurante.infraestructura.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -12,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -122,5 +124,54 @@ class ServicioRestauranteTest {
         assertEquals("Muzzarella", creado.getNombre());
         assertEquals(cat, creado.getCategoria());
         assertEquals(rest, creado.getRestaurante());
+    }
+
+    @Test
+    void reponerStockIngrediente_incrementaStockConBloqueoDelRestaurante() {
+        Ingrediente ingrediente = new Ingrediente();
+        ingrediente.setId(4L);
+        ingrediente.setStockActual(8L);
+        when(repositorioIngrediente.findByIdAndRestauranteIdWithLock(4L, 1L))
+                .thenReturn(Optional.of(ingrediente));
+
+        servicioRestaurante.reponerStockIngrediente(4L, 5L, 1L);
+
+        assertEquals(13L, ingrediente.getStockActual());
+        verify(repositorioIngrediente).findByIdAndRestauranteIdWithLock(4L, 1L);
+    }
+
+    @Test
+    void reponerStockIngrediente_noPermiteIngredienteDeOtroRestaurante() {
+        when(repositorioIngrediente.findByIdAndRestauranteIdWithLock(4L, 1L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                RecursoNoEncontradoException.class,
+                () -> servicioRestaurante.reponerStockIngrediente(4L, 5L, 1L)
+        );
+    }
+
+    @Test
+    void obtenerMetricas_usaLocalDateDeLaProyeccion() {
+        LocalDate hoy = LocalDate.now();
+        RepositorioPedido.VentaDiariaProjection ventaHoy = mock(RepositorioPedido.VentaDiariaProjection.class);
+        RepositorioPedido.ProductoMasVendidoProjection productoMasVendido =
+                mock(RepositorioPedido.ProductoMasVendidoProjection.class);
+
+        when(ventaHoy.getFecha()).thenReturn(hoy);
+        when(ventaHoy.getTotal()).thenReturn(125.0);
+        when(ventaHoy.getCantidadPedidos()).thenReturn(3L);
+        when(repositorioPedido.obtenerVentasPorDia(eq(1L), any(), any())).thenReturn(List.of(ventaHoy));
+        when(productoMasVendido.getNombreProducto()).thenReturn("Pizza");
+        when(productoMasVendido.getCantidadVendida()).thenReturn(4L);
+        when(repositorioPedido.obtenerTopProductosMasVendidos(1L)).thenReturn(List.of(productoMasVendido));
+
+        ServicioRestauranteImpl.MetricasRestaurante metricas = servicioRestaurante.obtenerMetricas(1L);
+
+        assertEquals(125.0, metricas.totalVendidoHoy());
+        assertEquals(3L, metricas.cantidadPedidosHoy());
+        assertEquals(hoy, metricas.ventasUltimos7Dias().get(6).fecha());
+        assertEquals(0.0, metricas.ventasUltimos7Dias().get(0).total());
+        assertEquals("Pizza", metricas.topProductos().get(0).nombreProducto());
     }
 }

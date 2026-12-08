@@ -4,10 +4,20 @@ import Pedidos from './pages/Pedidos';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import CartaQR from './pages/CartaQR';
-import MainLayout from './layouts/MainLayout'; // <-- Importa tu Layout
+import MainLayout from './layouts/MainLayout';
 import ProtectedRoute from './components/ProtectedRoute';
 import Recursos from './pages/Recursos';
 import { EditarPedido } from './pages/EditarPedido';
+import { DashboardAdmin } from './pages/DashboardAdmin';
+import { useAuth } from './context/AuthContext';
+
+const InicioSegunRol = () => {
+  const { user } = useAuth();
+  if (user?.rolPrincipal === 'ROLE_ADMIN') {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return <Navigate to="/pedidos" replace />;
+};
 
 export const router = createBrowserRouter([
   {
@@ -23,17 +33,18 @@ export const router = createBrowserRouter([
     element: <CartaQR />,
   },
   {
-    // 🛡️ Primero protegemos TODO este grupo
     element: <ProtectedRoute />,
     children: [
       {
-        // 🏠 Luego envolvemos todo en el diseño con Navbar/Sidebar
         element: <MainLayout />,
         children: [
           {
             path: '/',
-            // Si el usuario entra a "/", lo mandamos a "/platos" automáticamente
-            element: <Navigate to="/platos" replace />,
+            element: <InicioSegunRol />,
+          },
+          {
+            path: 'dashboard',
+            element: <DashboardAdmin />,
           },
           {
             path: 'platos',
@@ -48,7 +59,7 @@ export const router = createBrowserRouter([
             element: <Recursos />,
           },
           {
-            path: 'pedido/:id', 
+            path: 'pedido/:id',
             element: <EditarPedido />,
           }
         ],

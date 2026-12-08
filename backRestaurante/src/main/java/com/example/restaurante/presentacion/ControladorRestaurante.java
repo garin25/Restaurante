@@ -58,6 +58,18 @@ public class ControladorRestaurante {
         ));
     }
 
+    @GetMapping("/admin/metricas")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ServicioRestauranteImpl.MetricasRestaurante> obtenerMetricas(
+            Authentication authentication) {
+        Restaurante restaurante = getUsuarioAutenticado(authentication).getRestaurante();
+        if (restaurante == null) {
+            throw new IllegalStateException("El usuario no pertenece a ningún restaurante.");
+        }
+        Long restauranteId = restaurante.getId();
+        return ResponseEntity.ok(servicioRestaurante.obtenerMetricas(restauranteId));
+    }
+
     @GetMapping("/platos")
     public ResponseEntity<?> getPlatos(Authentication authentication) {
         Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
@@ -77,6 +89,17 @@ public class ControladorRestaurante {
             Authentication authentication) {
         Usuario usuario = getUsuarioAutenticado(authentication);
         return ResponseEntity.ok(servicioRestaurante.crearIngrediente(ingrediente, usuario.getRestaurante()));
+    }
+
+    @PatchMapping("/ingredientes/{id}/stock")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> reponerStockIngrediente(
+            @PathVariable Long id,
+            @RequestBody @Valid ReponerStockIngredienteRequest solicitud,
+            Authentication authentication) {
+        Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
+        servicioRestaurante.reponerStockIngrediente(id, solicitud.cantidad(), restauranteId);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/platos")

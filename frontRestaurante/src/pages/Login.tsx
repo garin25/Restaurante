@@ -30,7 +30,7 @@ const Login = () => {
             login(response.data);
 
             // Redirigimos al usuario al sistema (ej. a la pantalla de platos)
-            navigate('/platos');
+            navigate('/');
 
         } catch (err: unknown) {
             // Si el backend devuelve 403 (Forbidden) u otro error

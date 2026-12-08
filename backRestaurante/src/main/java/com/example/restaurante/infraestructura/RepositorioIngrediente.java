@@ -20,7 +20,7 @@ public interface RepositorioIngrediente extends JpaRepository<Ingrediente, Long>
 
     List<Ingrediente> findByRestauranteId(Long restauranteId);
 
-    @Query("SELECT new com.example.restaurante.dto.DtoIngrediente(i.id, i.nombre) " +
+    @Query("SELECT new com.example.restaurante.dto.DtoIngrediente(i.id, i.nombre, i.tipo, i.stockActual, i.stockMinimo) " +
             "FROM Ingrediente i " +
             "WHERE i.restaurante.id = :restauranteId")
     List<DtoIngrediente> obtenerIngredientesOptimizados(@Param("restauranteId") Long restauranteId);

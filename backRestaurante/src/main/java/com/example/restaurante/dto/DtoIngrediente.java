@@ -1,5 +1,6 @@
 package com.example.restaurante.dto;
 
+import com.example.restaurante.entidades.enums.TipoIngrediente;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -10,4 +11,7 @@ import lombok.NoArgsConstructor;
 public class DtoIngrediente{
     private Long id;
     private String nombre;
+    private TipoIngrediente tipo;
+    private long stockActual;
+    private long stockMinimo;
 }

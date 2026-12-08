@@ -14,10 +14,15 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -115,6 +120,47 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
     @Override
     public Page<Pedido> obtenerTodosLosPedidos(Long restauranteId, Pageable pageable) {
         return repositorioPedido.findByRestauranteId(restauranteId, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public MetricasRestaurante obtenerMetricas(Long restauranteId) {
+        LocalDate hoy = LocalDate.now();
+        LocalDate primerDia = hoy.minusDays(6);
+        LocalDateTime desde = primerDia.atStartOfDay();
+        LocalDateTime hasta = hoy.plusDays(1).atStartOfDay();
+
+        List<RepositorioPedido.VentaDiariaProjection> ventasRegistradas =
+                repositorioPedido.obtenerVentasPorDia(restauranteId, desde, hasta);
+        Map<LocalDate, RepositorioPedido.VentaDiariaProjection> ventasPorFecha = ventasRegistradas.stream()
+                .collect(Collectors.toMap(RepositorioPedido.VentaDiariaProjection::getFecha, Function.identity()));
+
+        List<VentaDiaria> ventasUltimos7Dias = new ArrayList<>();
+        for (int diasAtras = 6; diasAtras >= 0; diasAtras--) {
+            LocalDate fecha = hoy.minusDays(diasAtras);
+            RepositorioPedido.VentaDiariaProjection venta = ventasPorFecha.get(fecha);
+            ventasUltimos7Dias.add(new VentaDiaria(
+                    fecha,
+                    venta == null ? 0.0 : venta.getTotal(),
+                    venta == null ? 0L : venta.getCantidadPedidos()
+            ));
+        }
+
+        VentaDiaria ventasHoy = ventasUltimos7Dias.get(ventasUltimos7Dias.size() - 1);
+        List<ProductoMasVendido> topProductos = repositorioPedido
+                .obtenerTopProductosMasVendidos(restauranteId)
+                .stream()
+                .map(producto -> new ProductoMasVendido(
+                        producto.getNombreProducto(),
+                        producto.getCantidadVendida()
+                ))
+                .toList();
+
+        return new MetricasRestaurante(
+                ventasHoy.total(),
+                ventasHoy.cantidadPedidos(),
+                ventasUltimos7Dias,
+                topProductos
+        );
     }
 
     @Override
@@ -286,6 +332,19 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
     }
 
     @Override
+    public void reponerStockIngrediente(Long ingredienteId, Long cantidad, Long restauranteId) {
+        if (cantidad == null || cantidad < 1) {
+            throw new IllegalArgumentException("La cantidad a reponer debe ser mayor a cero.");
+        }
+        Ingrediente ingrediente = repositorioIngrediente.findByIdAndRestauranteIdWithLock(ingredienteId, restauranteId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Ingrediente", ingredienteId));
+        if (ingrediente.getStockActual() > Long.MAX_VALUE - cantidad) {
+            throw new IllegalArgumentException("La cantidad supera el stock máximo permitido.");
+        }
+        ingrediente.setStockActual(ingrediente.getStockActual() + cantidad);
+    }
+
+    @Override
     public Optional<Producto> getProductoPorIdYRestaurante(Long id, Long restauranteId) {
         return repositorioProducto.findByIdAndRestauranteId(id, restauranteId);
     }
@@ -323,5 +382,18 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
     @Override
     public List<Producto> encontrarLos3ProductosMenosVendidos(Long restauranteId) {
         return repositorioProducto.encontrarProductosMenosVendidos(restauranteId, PageRequest.of(0, 3));
+    }
+
+    public record MetricasRestaurante(
+            Double totalVendidoHoy,
+            Long cantidadPedidosHoy,
+            List<VentaDiaria> ventasUltimos7Dias,
+            List<ProductoMasVendido> topProductos) {
+    }
+
+    public record VentaDiaria(LocalDate fecha, Double total, Long cantidadPedidos) {
+    }
+
+    public record ProductoMasVendido(String nombreProducto, Long cantidadVendida) {
     }
 }

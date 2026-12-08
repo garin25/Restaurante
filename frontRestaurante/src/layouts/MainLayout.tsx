@@ -75,14 +75,15 @@ const MainLayout = () => {
         </h2>
 
         <nav className="flex flex-row justify-around md:flex-col md:gap-2 items-center md:items-start overflow-x-auto w-full">
-          <Link
-            to="/"
-            className="flex flex-col md:flex-row items-center gap-1 md:gap-3 text-xs md:text-base hover:text-white hover:bg-slate-800 md:w-full md:p-3 rounded-xl transition-all"
-          >
-            <Home className="w-6 h-6 md:w-5 md:h-5 text-slate-400" />
-            <span>Inicio</span>
-          </Link>
-
+          {user?.rolPrincipal === 'ROLE_ADMIN' && (
+            <Link
+              to="/dashboard"
+              className="flex flex-col md:flex-row items-center gap-1 md:gap-3 text-xs md:text-base hover:text-white hover:bg-slate-800 md:w-full md:p-3 rounded-xl transition-all"
+            >
+              <Home className="w-6 h-6 md:w-5 md:h-5 text-slate-400" />
+              <span>Dashboard</span>
+            </Link>
+          )}
           <Link
             to="/platos"
             className="flex flex-col md:flex-row items-center gap-1 md:gap-3 text-xs md:text-base hover:text-white hover:bg-slate-800 md:w-full md:p-3 rounded-xl transition-all"

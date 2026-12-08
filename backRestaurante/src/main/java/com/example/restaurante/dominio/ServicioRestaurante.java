@@ -31,6 +31,8 @@ public interface ServicioRestaurante {
 
     Ingrediente crearIngrediente(CreateIngrediente ingrediente, Restaurante restaurante);
 
+    void reponerStockIngrediente(Long ingredienteId, Long cantidad, Long restauranteId);
+
     Optional<Producto> getProductoPorIdYRestaurante(Long id, Long restauranteId);
 
     Optional<Pedido> getPedidoPorIdYRestaurante(Long id, Long restauranteId);
