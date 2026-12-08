@@ -35,10 +35,16 @@ public class Pedido {
     @Column(nullable = true)
     private String sesionMesaId;
 
+    @Column(nullable = true)
+    private Integer minutosDemoraEstimada = 15;
+
 
     @PrePersist
     protected void onCreate() {
         this.fecha = LocalDateTime.now();
+        if (this.minutosDemoraEstimada == null) {
+            this.minutosDemoraEstimada = 15;
+        }
     }
 
     // Métodos helper (muy recomendados para mantener sincronizadas las relaciones)

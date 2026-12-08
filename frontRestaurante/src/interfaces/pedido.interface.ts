@@ -15,6 +15,7 @@ export interface Pedido {
     fecha: string;
     numeroMesa?: number | null;
     sesionMesaId?: string | null;
+    minutosDemoraEstimada?: number;
     usuario?: {
         id?: number;
         username: string;

@@ -5,6 +5,8 @@ import type { Pedido } from "../interfaces/pedido.interface"
 import { api } from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import { extraerMensajeError } from '../utils/errorMessage';
 
 interface ProductoThumbnailProps {
     imagenUrl?: string | null;
@@ -78,6 +80,20 @@ const PedidoCard = ({ pedido}: Props) => {
             console.error("Error al confirmar:", error);
         }
     });
+
+    const mutationActualizarDemora = useMutation({
+        mutationFn: async (minutosExtra: number) => {
+            const response = await api.patch(`/api/rest/pedidos/${pedido.id}/demora`, { minutosExtra });
+            return response.data as Pedido;
+        },
+        onSuccess: (pedidoActualizado) => {
+            queryClient.invalidateQueries({ queryKey: ['pedidos', user?.restauranteId] });
+            toast.success(`Demora actualizada: ~${pedidoActualizado.minutosDemoraEstimada} min`);
+        },
+        onError: (error: unknown) => {
+            toast.error(extraerMensajeError(error, 'No se pudo actualizar la demora'));
+        },
+    });
     
     const handleEditarPedido = (idPedido: number) => {
     navigate(`/pedido/${idPedido}`); 
@@ -112,6 +128,9 @@ const PedidoCard = ({ pedido}: Props) => {
 
             {/* LISTA DE PRODUCTOS */}
             <div className="flex flex-col flex-grow p-4 gap-3">
+                <p className="text-sm font-semibold text-slate-600">
+                    ⏱ ~{pedido.minutosDemoraEstimada ?? 15} min
+                </p>
                 {pedido.detalles.map((detalle) => (
                     <div key={detalle.id} className="flex items-center gap-4 border-b border-slate-100 pb-3 last:border-0 last:pb-0">
                         <ProductoThumbnail
@@ -157,12 +176,27 @@ const PedidoCard = ({ pedido}: Props) => {
                     )}
 
                     {(user?.rolPrincipal === "ROLE_ADMIN" || user?.rolPrincipal === "ROLE_COCINERO") && pedido.estado === "EN_COCINA" && (
-                        <button 
-                            className="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition-transform active:scale-95 flex justify-center items-center gap-2" 
-                            onClick={() => mutationEntregarPedido.mutate()}
-                        >
-                            Llamar Camarero
-                        </button>
+                        <>
+                            <div className="flex gap-2">
+                                {[5, 10].map((minutos) => (
+                                    <button
+                                        key={minutos}
+                                        type="button"
+                                        disabled={mutationActualizarDemora.isPending}
+                                        className="flex-1 bg-amber-100 hover:bg-amber-200 disabled:opacity-50 text-amber-900 font-bold py-2 px-3 rounded-xl transition-colors"
+                                        onClick={() => mutationActualizarDemora.mutate(minutos)}
+                                    >
+                                        +{minutos} min
+                                    </button>
+                                ))}
+                            </div>
+                            <button
+                                className="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition-transform active:scale-95 flex justify-center items-center gap-2"
+                                onClick={() => mutationEntregarPedido.mutate()}
+                            >
+                                Llamar Camarero
+                            </button>
+                        </>
                     )}
                 </div>
             </div>

@@ -4,6 +4,7 @@ import com.example.restaurante.dominio.ServicioLoginImpl;
 import com.example.restaurante.dominio.ServicioRestauranteImpl;
 import com.example.restaurante.dto.*;
 import com.example.restaurante.entidades.*;
+import com.example.restaurante.excepciones.RecursoNoEncontradoException;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -141,6 +142,32 @@ public class ControladorRestaurante {
         return ResponseEntity.ok(servicioRestaurante.obtenerTodosLosPedidos(restauranteId, pageable));
     }
 
+    @PatchMapping("/pedidos/{id}/demora")
+    @PreAuthorize("hasAnyRole('COCINERO', 'ADMIN', 'CAMARERO')")
+    public ResponseEntity<Pedido> actualizarDemoraPedido(
+            @PathVariable Long id,
+            @RequestBody ActualizarDemoraRequest solicitud,
+            Authentication authentication) {
+        Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
+        Integer minutosExtra = solicitud == null ? null : solicitud.minutosExtra();
+        if (minutosExtra == null && solicitud != null && solicitud.minutosDemoraEstimada() != null) {
+            Pedido pedidoActual = servicioRestaurante.getPedidoPorIdYRestaurante(id, restauranteId)
+                    .orElseThrow(() -> new RecursoNoEncontradoException("Pedido", id));
+            int demoraActual = pedidoActual.getMinutosDemoraEstimada() == null
+                    ? 15
+                    : pedidoActual.getMinutosDemoraEstimada();
+            minutosExtra = solicitud.minutosDemoraEstimada() - demoraActual;
+        }
+
+        return ResponseEntity.ok(
+                servicioRestaurante.actualizarDemoraPedido(
+                        id,
+                        restauranteId,
+                        minutosExtra
+                )
+        );
+    }
+
     @DeleteMapping("/pedido/{id}")
     public ResponseEntity<Void> eliminarPedido(@PathVariable Long id, Authentication authentication) {
         Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
@@ -173,4 +200,6 @@ public class ControladorRestaurante {
         Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
         return ResponseEntity.ok(servicioRestaurante.encontrarLos3ProductosMenosVendidos(restauranteId));
     }
+
+    public record ActualizarDemoraRequest(Integer minutosExtra, Integer minutosDemoraEstimada) {}
 }

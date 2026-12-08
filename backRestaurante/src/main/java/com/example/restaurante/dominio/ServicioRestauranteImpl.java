@@ -117,6 +117,33 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
         return repositorioPedido.findByRestauranteId(restauranteId, pageable);
     }
 
+    public Pedido actualizarDemoraPedido(Long pedidoId, Long restauranteId, Integer minutosExtra) {
+        if (minutosExtra == null || minutosExtra <= 0) {
+            throw new IllegalArgumentException("Los minutos extra deben ser mayores a cero");
+        }
+
+        Pedido pedido = repositorioPedido.findByIdAndRestauranteId(pedidoId, restauranteId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Pedido", pedidoId));
+        if (pedido.getEstado() != EstadoPedido.EN_COCINA) {
+            throw new IllegalStateException("Solo se puede actualizar la demora de un pedido EN_COCINA");
+        }
+
+        int demoraActual = pedido.getMinutosDemoraEstimada() == null
+                ? 15
+                : pedido.getMinutosDemoraEstimada();
+        if (minutosExtra > Integer.MAX_VALUE - demoraActual) {
+            throw new IllegalArgumentException("La demora estimada supera el límite permitido");
+        }
+        pedido.setMinutosDemoraEstimada(demoraActual + minutosExtra);
+        Pedido pedidoActualizado = repositorioPedido.save(pedido);
+
+        messagingTemplate.convertAndSend(
+                "/topic/restaurante/" + restauranteId + "/pedidos",
+                pedidoActualizado
+        );
+        return pedidoActualizado;
+    }
+
     @Override
     public Producto crearPlato(PlatoDTO plato, Restaurante restaurante) {
         Categoria categoria = repositorioCategoria

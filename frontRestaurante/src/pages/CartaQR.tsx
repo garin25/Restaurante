@@ -93,6 +93,8 @@ const CartaQR = () => {
                         return;
                     }
 
+                    const pedidoAnterior = queryClient.getQueryData<Pedido[]>(queryKey)
+                        ?.find((pedido) => pedido.id === pedidoActualizado.id);
                     queryClient.setQueryData<Pedido[]>(queryKey, (prev = []) => {
                         const existe = prev.some((p) => p.id === pedidoActualizado.id);
                         if (existe) {
@@ -101,10 +103,19 @@ const CartaQR = () => {
                         return [pedidoActualizado, ...prev];
                     });
 
-                    const infoEstado = ESTADOS_COMENSAL[pedidoActualizado.estado];
-                    toast(`Pedido #${pedidoActualizado.id}: ${infoEstado?.label ?? pedidoActualizado.estado}`, {
-                        icon: '🔔',
-                    });
+                    if (
+                        pedidoAnterior
+                        && pedidoAnterior.minutosDemoraEstimada !== pedidoActualizado.minutosDemoraEstimada
+                    ) {
+                        toast(`Pedido #${pedidoActualizado.id}: demora estimada ~${pedidoActualizado.minutosDemoraEstimada ?? 15} min`, {
+                            icon: '⏱',
+                        });
+                    } else {
+                        const infoEstado = ESTADOS_COMENSAL[pedidoActualizado.estado];
+                        toast(`Pedido #${pedidoActualizado.id}: ${infoEstado?.label ?? pedidoActualizado.estado}`, {
+                            icon: '🔔',
+                        });
+                    }
                 });
             },
         });
@@ -252,6 +263,11 @@ const CartaQR = () => {
                                                     .map((d) => `${d.cantidad}x ${d.producto.nombre}`)
                                                     .join(', ')}
                                             </p>
+                                            {(pedido.estado === 'PENDIENTE' || pedido.estado === 'EN_COCINA') && (
+                                                <p className="text-xs font-semibold text-amber-700 mt-1">
+                                                    Demora estimada: ~{pedido.minutosDemoraEstimada ?? 15} min
+                                                </p>
+                                            )}
                                         </div>
                                         <span
                                             className={`text-xs font-bold px-2.5 py-1 rounded-full whitespace-nowrap ${badge.clase}`}
