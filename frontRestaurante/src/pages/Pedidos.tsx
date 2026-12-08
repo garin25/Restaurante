@@ -50,6 +50,24 @@ const Pedidos = () => {
 
     const baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080';
 
+    const pedidosCargados: Pedido[] = data?.pages.flatMap((page) => page.content) ?? [];
+    const pedidosVisibles = user?.rolPrincipal === 'ROLE_COCINERO'
+        ? pedidosCargados.filter((pedido) => pedido.estado === 'EN_COCINA')
+        : user?.rolPrincipal === 'ROLE_CAMARERO' || user?.rolPrincipal === 'ROLE_ADMIN'
+            ? pedidosCargados
+                .map((pedido, index) => ({ pedido, index }))
+                .sort((a, b) => {
+                    const prioridad: Record<string, number> = {
+                        PENDIENTE: 0,
+                        ENTREGADO: 1,
+                        EN_COCINA: 2,
+                    };
+                    return (prioridad[a.pedido.estado] ?? 3) - (prioridad[b.pedido.estado] ?? 3)
+                        || a.index - b.index;
+                })
+                .map(({ pedido }) => pedido)
+            : pedidosCargados;
+
     useEffect(() => {
         if (!user?.restauranteId) return;
 
@@ -141,15 +159,8 @@ const Pedidos = () => {
 
             {data && (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                    {/* ATENCIÓN AQUÍ: Con InfiniteQuery, 'data.pages' es un arreglo de arreglos.
-                      Tenemos que mapear las páginas, y luego mapear el 'content' de Spring Boot.
-                    */}
-                    {data.pages.map((page, i) => (
-                        <div key={i} className="contents"> {/* contents evita que el div rompa la grilla */}
-                            {page.content.map((pedido: Pedido) => (
-                                <PedidoCard key={pedido.id} pedido={pedido} />
-                            ))}
-                        </div>
+                    {pedidosVisibles.map((pedido) => (
+                        <PedidoCard key={pedido.id} pedido={pedido} />
                     ))}
                 </div>
             )}

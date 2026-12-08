@@ -2,6 +2,7 @@ package com.example.restaurante.dominio;
 
 import com.example.restaurante.dto.*;
 import com.example.restaurante.entidades.*;
+import com.example.restaurante.entidades.enums.RolNombre;
 import com.example.restaurante.entidades.enums.TipoIngrediente;
 import com.example.restaurante.entidades.estado.EstadoPedido;
 import com.example.restaurante.excepciones.RecursoNoEncontradoException;
@@ -52,7 +53,7 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
         List<Producto> productos = repositorioProducto.findByRestauranteIdAndActivoTrue(restauranteId);
         List<Producto> platosDisponibles = new ArrayList<>();
         for (Producto producto : productos) {
-            if (servicioStock.hayStockPara(producto.getIngredientes(), 1)) {
+            if (servicioStock.hayStockPara(producto.getIngredientes(), 1, restauranteId)) {
                 platosDisponibles.add(producto);
             }
         }
@@ -72,7 +73,11 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
         Pedido pedido = new Pedido();
         pedido.setUsuario(usuario);
         pedido.setRestaurante(restaurante);
-        pedido.setEstado(EstadoPedido.PENDIENTE);
+        boolean creadoPorPersonalAutorizado = usuario != null
+                && usuario.getRoles() != null
+                && (usuario.getRoles().contains(RolNombre.ROLE_CAMARERO)
+                || usuario.getRoles().contains(RolNombre.ROLE_ADMIN));
+        pedido.setEstado(creadoPorPersonalAutorizado ? EstadoPedido.EN_COCINA : EstadoPedido.PENDIENTE);
 
         for (DetallePedido productoPedido : pedidoFront) {
             Producto producto = repositorioProducto

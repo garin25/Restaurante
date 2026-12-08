@@ -7,7 +7,7 @@ import java.util.List;
 
 public interface ServicioStock {
 
-    boolean hayStockPara(List<ProductoIngrediente> ingredientes, int cantidadPlatos);
+    boolean hayStockPara(List<ProductoIngrediente> ingredientes, int cantidadPlatos, Long restauranteId);
 
     void descontarStock(List<DetallePedido> detalles, Long restauranteId);
 

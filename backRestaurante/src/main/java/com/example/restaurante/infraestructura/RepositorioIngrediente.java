@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Collection;
 
 @Repository
 public interface RepositorioIngrediente extends JpaRepository<Ingrediente, Long> {
@@ -29,6 +30,8 @@ public interface RepositorioIngrediente extends JpaRepository<Ingrediente, Long>
     List<Ingrediente> encontrarIngredientesParaReponer(@Param("restauranteId") Long restauranteId);
 
     Optional<Ingrediente> findByIdAndRestauranteId(Long id, Long restauranteId);
+
+    List<Ingrediente> findByIdInAndRestauranteId(Collection<Long> ids, Long restauranteId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM Ingrediente i WHERE i.id = :id AND i.restaurante.id = :restauranteId")

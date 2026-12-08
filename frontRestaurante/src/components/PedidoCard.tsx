@@ -100,7 +100,7 @@ const PedidoCard = ({ pedido}: Props) => {
                 <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-xl font-black tracking-wider">PEDIDO #{pedido.id}</span>
                     {pedido.numeroMesa != null && (
-                        <span className="bg-white/25 px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wide">
+                        <span className="bg-white text-slate-900 border border-white/80 px-2.5 py-1 rounded-full text-xs font-extrabold tracking-wide shadow-sm">
                             Mesa #{pedido.numeroMesa}
                         </span>
                     )}

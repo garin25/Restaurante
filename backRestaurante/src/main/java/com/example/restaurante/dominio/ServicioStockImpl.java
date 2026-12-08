@@ -9,9 +9,12 @@ import com.example.restaurante.infraestructura.RepositorioIngrediente;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -25,12 +28,15 @@ public class ServicioStockImpl implements ServicioStock {
 
     @Override
     @Transactional(readOnly = true)
-    public boolean hayStockPara(List<ProductoIngrediente> ingredientes, int cantidadPlatos) {
+    public boolean hayStockPara(List<ProductoIngrediente> ingredientes, int cantidadPlatos, Long restauranteId) {
         if (ingredientes == null || ingredientes.isEmpty() || cantidadPlatos <= 0) {
             return true;
         }
         Map<Long, Long> requeridos = new TreeMap<>();
         for (ProductoIngrediente item : ingredientes) {
+            if (item == null || item.getCantidad() < 0) {
+                return false;
+            }
             Ingrediente ingrediente = item.getIngrediente();
             if (ingrediente == null || ingrediente.getId() == null) {
                 return false;
@@ -38,10 +44,15 @@ public class ServicioStockImpl implements ServicioStock {
             long totalItem = item.getCantidad() * (long) cantidadPlatos;
             requeridos.merge(ingrediente.getId(), totalItem, Long::sum);
         }
-        for (ProductoIngrediente item : ingredientes) {
-            Ingrediente ingrediente = item.getIngrediente();
-            long requeridoTotal = requeridos.getOrDefault(ingrediente.getId(), 0L);
-            if (ingrediente.getStockActual() < requeridoTotal) {
+
+        List<Ingrediente> ingredientesDelRestaurante = repositorioIngrediente
+                .findByIdInAndRestauranteId(new ArrayList<>(requeridos.keySet()), restauranteId);
+        Map<Long, Ingrediente> ingredientesPorId = ingredientesDelRestaurante.stream()
+                .collect(Collectors.toMap(Ingrediente::getId, Function.identity()));
+
+        for (Map.Entry<Long, Long> requerido : requeridos.entrySet()) {
+            Ingrediente ingrediente = ingredientesPorId.get(requerido.getKey());
+            if (ingrediente == null || ingrediente.getStockActual() < requerido.getValue()) {
                 return false;
             }
         }

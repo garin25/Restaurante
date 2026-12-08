@@ -4,6 +4,7 @@ import com.example.restaurante.entidades.DetallePedido;
 import com.example.restaurante.entidades.Ingrediente;
 import com.example.restaurante.entidades.Producto;
 import com.example.restaurante.entidades.ProductoIngrediente;
+import com.example.restaurante.entidades.enums.TipoIngrediente;
 import com.example.restaurante.excepciones.RecursoNoEncontradoException;
 import com.example.restaurante.excepciones.StockInsuficienteException;
 import com.example.restaurante.infraestructura.RepositorioIngrediente;
@@ -127,5 +128,37 @@ class ServicioStockImplTest {
 
         assertThrows(RecursoNoEncontradoException.class,
                 () -> servicioStock.descontarStock(List.of(detalle), 99L));
+    }
+
+    @Test
+    void hayStockPara_consultaStockActualDelRestauranteParaIngredientesDeLaReceta() {
+        Ingrediente bebida = new Ingrediente();
+        bebida.setId(3L);
+        bebida.setTipo(TipoIngrediente.BEBIDA);
+        bebida.setStockActual(2);
+
+        ProductoIngrediente receta = new ProductoIngrediente();
+        receta.setIngrediente(bebida);
+        receta.setCantidad(2);
+
+        when(repositorioIngrediente.findByIdInAndRestauranteId(List.of(3L), RESTAURANTE_ID))
+                .thenReturn(List.of(bebida));
+
+        assertTrue(servicioStock.hayStockPara(List.of(receta), 1, RESTAURANTE_ID));
+
+        bebida.setStockActual(1);
+        assertFalse(servicioStock.hayStockPara(List.of(receta), 1, RESTAURANTE_ID));
+    }
+
+    @Test
+    void hayStockPara_noConsideraIngredientesDeOtroRestaurante() {
+        ProductoIngrediente receta = new ProductoIngrediente();
+        receta.setIngrediente(carne);
+        receta.setCantidad(1);
+
+        when(repositorioIngrediente.findByIdInAndRestauranteId(List.of(2L), RESTAURANTE_ID))
+                .thenReturn(List.of());
+
+        assertFalse(servicioStock.hayStockPara(List.of(receta), 1, RESTAURANTE_ID));
     }
 }

@@ -2,6 +2,7 @@ package com.example.restaurante.dominio;
 
 import com.example.restaurante.dto.PlatoDTO;
 import com.example.restaurante.entidades.*;
+import com.example.restaurante.entidades.enums.RolNombre;
 import com.example.restaurante.entidades.estado.EstadoPedido;
 import com.example.restaurante.infraestructura.*;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,8 @@ class ServicioRestauranteTest {
     void testHacerPedido_DelegaDescuentoEnServicioStockYAsignaRestaurante() {
         Restaurante rest = new Restaurante();
         rest.setId(1L);
+        Usuario camarero = new Usuario();
+        camarero.getRoles().add(RolNombre.ROLE_CAMARERO);
 
         Producto burger = new Producto();
         burger.setId(10L);
@@ -57,12 +60,24 @@ class ServicioRestauranteTest {
         when(repositorioProducto.findByIdAndRestauranteId(10L, 1L)).thenReturn(Optional.of(burger));
         when(repositorioPedido.save(any(Pedido.class))).thenAnswer(i -> i.getArguments()[0]);
 
-        Pedido resultado = servicioRestaurante.hacerPedido(List.of(detalle), new Usuario(), rest);
+        Pedido resultado = servicioRestaurante.hacerPedido(List.of(detalle), camarero, rest);
 
         assertNotNull(resultado);
         assertEquals(1L, resultado.getRestaurante().getId());
+        assertEquals(EstadoPedido.EN_COCINA, resultado.getEstado());
         verify(servicioStock).descontarStock(List.of(detalle), 1L);
         verify(messagingTemplate).convertAndSend(eq("/topic/restaurante/1/pedidos"), any(Pedido.class));
+    }
+
+    @Test
+    void getPlatos_devuelveSoloProductosConStockEnElRestaurante() {
+        Producto disponible = new Producto();
+        Producto agotado = new Producto();
+        when(repositorioProducto.findByRestauranteIdAndActivoTrue(1L))
+                .thenReturn(List.of(disponible, agotado));
+        when(servicioStock.hayStockPara(any(), eq(1), eq(1L))).thenReturn(true, false);
+
+        assertEquals(List.of(disponible), servicioRestaurante.getPlatos(1L));
     }
 
     @Test
