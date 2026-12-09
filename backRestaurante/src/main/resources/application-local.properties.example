@@ -1,0 +1,6 @@
+spring.datasource.password=
+jwt.secret.key=
+
+cloudinary.cloud-name=
+cloudinary.api-key=
+cloudinary.api-secret=
