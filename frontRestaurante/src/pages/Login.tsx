@@ -13,27 +13,20 @@ const Login = () => {
     const navigate = useNavigate();
     const { login } = useAuth();
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault(); // Evitamos que la página se recargue al enviar el formulario
+    const iniciarSesion = async (usuario: string, clave: string) => {
         setError(null);
         setIsLoading(true);
 
         try {
-            // Hacemos el POST a nuestro endpoint de Spring Boot
             const response = await api.post('/api/auth/login', {
-                username,
-                password
+                username: usuario,
+                password: clave
             });
 
-            // Si el backend responde 200 OK, nos devolverá el token, el username y el rol.
-            // Le pasamos esa información a nuestra función login del Contexto.
             login(response.data);
-
-            // Redirigimos al usuario al sistema (ej. a la pantalla de platos)
             navigate('/');
 
         } catch (err: unknown) {
-            // Si el backend devuelve 403 (Forbidden) u otro error
             console.error("Error en login:", err);
             setError('Usuario o contraseña incorrectos');
         } finally {
@@ -41,9 +34,14 @@ const Login = () => {
         }
     };
 
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        await iniciarSesion(username, password);
+    };
+
     return (
         <div className="min-h-screen bg-slate-900 flex items-center justify-center">
-            <div className="bg-white p-8 rounded-xl shadow-2xl w-96">
+            <div className="bg-white p-8 rounded-xl shadow-2xl w-full max-w-md">
                 <h2 className="text-3xl font-bold text-center text-slate-800 mb-8">
                     Mi Restaurante
                 </h2>
@@ -94,6 +92,46 @@ const Login = () => {
                         {isLoading ? 'Ingresando...' : 'Iniciar Sesión'}
                     </button>
                 </form>
+
+                <section className="mt-6 border-t border-slate-200 pt-5">
+                    <h3 className="text-center text-sm font-bold text-slate-800 mb-3">
+                        Acceso Rápido Demo
+                    </h3>
+                    <div className="grid grid-cols-3 gap-2">
+                        {[
+                            { label: 'Demo Admin', username: 'admin@demo.com' },
+                            { label: 'Demo Cocina', username: 'cocina@demo.com' },
+                            { label: 'Demo Camarero', username: 'camarero@demo.com' },
+                        ].map((demo) => (
+                            <button
+                                key={demo.username}
+                                type="button"
+                                disabled={isLoading}
+                                onClick={() => iniciarSesion(demo.username, 'demo1234')}
+                                className="rounded-lg border border-slate-300 px-2 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {demo.label}
+                            </button>
+                        ))}
+                    </div>
+                </section>
+
+                <section className="mt-5">
+                    <Link
+                        to="/carta/1?mesa=1"
+                        className="block rounded-lg bg-slate-800 px-4 py-3 text-center text-sm font-bold text-white transition-colors hover:bg-slate-700"
+                    >
+                        Ver Carta Digital (Vista Cliente - Mesa 1)
+                    </Link>
+                    <p className="mt-2 text-center text-xs text-slate-500">
+                        Simula el escaneo del QR en mesa. Cambiá el parámetro en la URL (por ejemplo,{' '}
+                        <span className="font-medium text-slate-600">/carta/1?mesa=2</span>) para probar otras mesas.
+                    </p>
+                </section>
+
+                <p className="mt-4 text-center text-xs text-slate-400">
+                    En producción, el servidor gratuito puede demorar ~30 segundos en responder la primera vez.
+                </p>
 
                 <p className="text-center text-sm text-slate-600 mt-6">
                     ¿No tenés cuenta?{' '}
