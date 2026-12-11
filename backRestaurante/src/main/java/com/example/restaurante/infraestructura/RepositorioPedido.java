@@ -13,12 +13,44 @@ import java.util.List;
 import java.util.Optional;
 
 public interface RepositorioPedido extends JpaRepository<Pedido, Long> {
-    Page<Pedido> findByRestauranteId(Long restauranteId, Pageable pageable);
+    @Query(
+            value = """
+                    SELECT DISTINCT p
+                    FROM Pedido p
+                    LEFT JOIN FETCH p.detalles d
+                    LEFT JOIN FETCH d.producto
+                    WHERE p.restaurante.id = :restauranteId
+                    """,
+            countQuery = """
+                    SELECT COUNT(p)
+                    FROM Pedido p
+                    WHERE p.restaurante.id = :restauranteId
+                    """)
+    Page<Pedido> findByRestauranteId(@Param("restauranteId") Long restauranteId, Pageable pageable);
 
-    // Útil para buscar un pedido verificando que pertenezca al restaurante
-    Optional<Pedido> findByIdAndRestauranteId(Long id, Long restauranteId);
+    @Query("""
+            SELECT DISTINCT p
+            FROM Pedido p
+            LEFT JOIN FETCH p.detalles d
+            LEFT JOIN FETCH d.producto
+            WHERE p.id = :id AND p.restaurante.id = :restauranteId
+            """)
+    Optional<Pedido> findByIdAndRestauranteId(
+            @Param("id") Long id,
+            @Param("restauranteId") Long restauranteId);
 
-    List<Pedido> findByRestauranteIdAndSesionMesaIdOrderByFechaDescIdDesc(Long restauranteId, String sesionMesaId);
+    @Query("""
+            SELECT DISTINCT p
+            FROM Pedido p
+            LEFT JOIN FETCH p.detalles d
+            LEFT JOIN FETCH d.producto
+            WHERE p.restaurante.id = :restauranteId
+              AND p.sesionMesaId = :sesionMesaId
+            ORDER BY p.fecha DESC, p.id DESC
+            """)
+    List<Pedido> findByRestauranteIdAndSesionMesaIdOrderByFechaDescIdDesc(
+            @Param("restauranteId") Long restauranteId,
+            @Param("sesionMesaId") String sesionMesaId);
 
     @Query(value = """
             SELECT CAST(p.fecha AS date) AS "fecha",
