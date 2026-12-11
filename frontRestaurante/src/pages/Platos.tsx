@@ -10,6 +10,8 @@ import { EVENTO_EDITAR_PRODUCTO, EVENTO_ELIMINAR_PRODUCTO } from '../components/
 import { useAuth } from '../context/AuthContext';
 import { agruparProductosPorCategoria } from '../utils/productosPorCategoria';
 import { extraerMensajeError } from '../utils/errorMessage';
+import { consultaPlatos } from '../api/consultas';
+import PlatoCardSkeleton from '../components/PlatoCardSkeleton';
 import toast from 'react-hot-toast';
 
 const Platos = () => {
@@ -23,18 +25,11 @@ const Platos = () => {
     const slug = searchParams.get('slug');
     const tenantKey = user?.restauranteId ?? slug;
 
-    const { data, isLoading } = useQuery<Producto[]>({
-        queryKey: ['platos', tenantKey],
-        enabled: !!tenantKey,
-        queryFn: async () => {
-            // Si hay usuario logueado usa su token; si entró por QR público usa el slug
-            const endpoint = user?.restauranteId
-                ? '/api/rest/platos'
-                : `/api/rest/public/menu/${slug}`;
-            const response = await api.get(endpoint);
-            return response.data;
-        }
-    });
+    // Si hay usuario logueado usa su token; si entró por QR público usa el slug
+    const endpoint = user?.restauranteId
+        ? '/api/rest/platos'
+        : `/api/rest/public/menu/${slug}`;
+    const { data, isLoading } = useQuery(consultaPlatos(tenantKey ?? null, endpoint));
 
     const eliminarProductoMutation = useMutation({
         mutationFn: async (id: number) => {
@@ -151,14 +146,21 @@ const Platos = () => {
                     </ul>
                 </div>
             )}
-            {isLoading && <p>Cargando platos...</p>}
-
             <div className='flex items-center m-6 gap-2'>
                 <h2 className="text-2xl font-bold text-slate-800 px-4">Nuestro Menú</h2>
                 {!haciendoPedido && <button onClick={hacerPedido} className="bg-slate-500 text-white text-sm font-bold flex border rounded-2xl p-1 px-3 gap-1 hover:bg-slate-950">Hacer Pedido</button>}
                 {haciendoPedido && <button onClick={cancelarPedido} className="bg-red-400 text-white text-sm font-bold flex border rounded-2xl p-1 px-3 gap-1 hover:bg-red-500">Cancelar Pedido</button>}
                 {haciendoPedido && <button onClick={() => mutationConfirmarPedido.mutate()} className="bg-green-500 text-white text-sm font-bold flex border rounded-2xl p-1 px-3 gap-1 hover:bg-green-600">Confirmar Pedido</button>}
             </div>
+
+            {isLoading && (
+                <section aria-label="Cargando menú" className="w-full py-6">
+                    <div className="h-7 w-40 rounded bg-slate-200 animate-pulse mx-4 mb-6" />
+                    <div className="flex overflow-hidden gap-6 px-4 pb-8">
+                        {[0, 1, 2].map((item) => <PlatoCardSkeleton key={item} />)}
+                    </div>
+                </section>
+            )}
 
             {gruposPorCategoria.map((grupo) => (
                 <CarruselNativo

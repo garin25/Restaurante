@@ -3,6 +3,7 @@ import { Pencil, Trash2 } from "lucide-react"
 import type { Producto } from "../interfaces/producto.interface"
 import type { SendPedido } from "../interfaces/send.pedido.interface"
 import { useAuth } from "../context/AuthContext"
+import { optimizarImagenCloudinary } from "../utils/cloudinaryImage"
 
 export const EVENTO_EDITAR_PRODUCTO = 'restaurante:editar-producto';
 export const EVENTO_ELIMINAR_PRODUCTO = 'restaurante:eliminar-producto';
@@ -46,7 +47,7 @@ const PlatoCard = ({ plato, haciendoPedido, agregandoAlPedido, agregarProducto }
                 {/* IMAGEN PERFECTA: Altura fija y object-cover para que no se deforme */}
                 <img
                     className="w-full h-48 object-cover"
-                    src={plato.imagenUrl}
+                    src={optimizarImagenCloudinary(plato.imagenUrl)}
                     alt={plato.nombre}
                 />
 

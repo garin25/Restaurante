@@ -1,9 +1,10 @@
 import { Outlet, Link, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { ChefHat, Copy, Home, LogOut, Package, UtensilsCrossed } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../api/axiosConfig';
+import { consultaPedidos, consultaPlatos } from '../api/consultas';
 
 interface MiRestauranteInfo {
   id: number;
@@ -15,6 +16,7 @@ interface MiRestauranteInfo {
 const MainLayout = () => {
   const { logout, user } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const { data: miRestaurante } = useQuery<MiRestauranteInfo>({
     queryKey: ['mi-restaurante', user?.restauranteId],
@@ -38,6 +40,18 @@ const MainLayout = () => {
     } catch {
       toast.error('No se pudo copiar el código');
     }
+  };
+
+  const precargarPlatos = () => {
+    if (!user?.restauranteId) return;
+    void queryClient.prefetchQuery(
+      consultaPlatos(user.restauranteId, '/api/rest/platos')
+    );
+  };
+
+  const precargarPedidos = () => {
+    if (!user?.restauranteId) return;
+    void queryClient.prefetchInfiniteQuery(consultaPedidos(user.restauranteId));
   };
 
   return (
@@ -86,6 +100,7 @@ const MainLayout = () => {
           )}
           <Link
             to="/platos"
+            onMouseEnter={precargarPlatos}
             className="flex flex-col md:flex-row items-center gap-1 md:gap-3 text-xs md:text-base hover:text-white hover:bg-slate-800 md:w-full md:p-3 rounded-xl transition-all"
           >
             <UtensilsCrossed className="w-6 h-6 md:w-5 md:h-5 text-slate-400" />
@@ -94,6 +109,7 @@ const MainLayout = () => {
 
           <Link
             to="/pedidos"
+            onMouseEnter={precargarPedidos}
             className="flex flex-col md:flex-row items-center gap-1 md:gap-3 text-xs md:text-base hover:text-white hover:bg-slate-800 md:w-full md:p-3 rounded-xl transition-all"
           >
             <ChefHat className="w-6 h-6 md:w-5 md:h-5 text-slate-400" />

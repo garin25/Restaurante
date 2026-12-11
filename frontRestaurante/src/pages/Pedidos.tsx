@@ -1,13 +1,14 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useInView } from 'react-intersection-observer'; // <-- EL SENSOR
-import { api } from '../api/axiosConfig';
 import type { Pedido, SolicitudCuentaEfectivo } from '../interfaces/pedido.interface';
 import PedidoCard from '../components/PedidoCard';
+import PedidoCardSkeleton from '../components/PedidoCardSkeleton';
 import { useAuth } from '../context/AuthContext';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import toast from 'react-hot-toast';
+import { consultaPedidos } from '../api/consultas';
 
 const obtenerClaveMesa = (sesionMesaId?: string | null, numeroMesa?: number | null) => {
     if (sesionMesaId) return `sesion:${sesionMesaId}`;
@@ -37,21 +38,7 @@ const Pedidos = () => {
         fetchNextPage,
         hasNextPage,
         isFetchingNextPage
-    } = useInfiniteQuery({
-        queryKey: ['pedidos', user?.restauranteId],
-        enabled: !!user?.restauranteId, // No dispara la petición hasta tener el restauranteId
-        queryFn: async ({ pageParam = 0 }) => {
-            const res = await api.get(`/api/rest/pedidos?page=${pageParam}&size=10`);
-            return res.data;
-        },
-        getNextPageParam: (lastPage, allPages) => {
-            if (lastPage.last) {
-                return undefined;
-            }
-            return allPages.length;
-        },
-        initialPageParam: 0,
-    });
+    } = useInfiniteQuery(consultaPedidos(user?.restauranteId));
 
     // 3. El Efecto Gatillo: Si el sensor es visible y hay más páginas, pedimos más
     useEffect(() => {
@@ -224,7 +211,14 @@ const Pedidos = () => {
                 Panel de Comandas
             </h1>
 
-            {isLoading && <p>Cargando primeros pedidos...</p>}
+            {isLoading && (
+                <div
+                    aria-label="Cargando pedidos"
+                    className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
+                >
+                    {[0, 1, 2].map((item) => <PedidoCardSkeleton key={item} />)}
+                </div>
+            )}
 
             {data && (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -247,7 +241,7 @@ const Pedidos = () => {
                 {isFetchingNextPage && (
                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
                 )}
-                {!hasNextPage && data?.pages[0].content.length > 0 && (
+                {!hasNextPage && (data?.pages[0]?.content.length ?? 0) > 0 && (
                     <p className="text-slate-400 text-sm">No hay más pedidos para mostrar.</p>
                 )}
             </div>
