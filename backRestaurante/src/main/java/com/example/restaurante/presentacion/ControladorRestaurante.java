@@ -58,6 +58,15 @@ public class ControladorRestaurante {
         ));
     }
 
+    @GetMapping("/mi-restaurante/nombre")
+    public ResponseEntity<NombreRestauranteResponse> getNombreRestaurante(Authentication authentication) {
+        Restaurante restaurante = getUsuarioAutenticado(authentication).getRestaurante();
+        if (restaurante == null) {
+            throw new IllegalStateException("El usuario no pertenece a ningún restaurante.");
+        }
+        return ResponseEntity.ok(new NombreRestauranteResponse(restaurante.getNombre()));
+    }
+
     @GetMapping("/admin/metricas")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ServicioRestauranteImpl.MetricasRestaurante> obtenerMetricas(
