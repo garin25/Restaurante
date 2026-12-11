@@ -363,7 +363,7 @@ const CartaQR = () => {
                 )}
 
                 {/* Filtro por categoría */}
-                <section className="sticky top-0 z-30 -mx-4 flex gap-2 overflow-x-auto border-b border-slate-200 bg-white/95 px-4 py-3 pb-3 backdrop-blur">
+                <section className="sticky top-0 z-30 -mx-4 flex gap-2 overflow-x-auto border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
                     <button
                         type="button"
                         onClick={() => setCategoriaSeleccionada('TODAS')}

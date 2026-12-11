@@ -59,7 +59,7 @@ const PlatoCard = ({ plato, cantidad, onCantidadChange }: Props) => {
                         <button
                             type="button"
                             aria-label={`Eliminar ${plato.nombre}`}
-                            onClick={() => window.dispatchEvent(new CustomEvent(EVENTO_ELIMINAR_PRODUCTO, { detail: plato.id }))}
+                            onClick={() => window.dispatchEvent(new CustomEvent(EVENTO_ELIMINAR_PRODUCTO, { detail: plato }))}
                             className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
                         >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -69,7 +69,7 @@ const PlatoCard = ({ plato, cantidad, onCantidadChange }: Props) => {
                 )}
 
                 {cantidad > 0 ? (
-                    <div className="mt-auto flex items-center justify-end gap-3 sm:pt-2">
+                    <div className="mt-auto flex w-full items-center justify-between gap-3 sm:pt-2">
                         <button
                             type="button"
                             aria-label={`Quitar una unidad de ${plato.nombre}`}
@@ -94,7 +94,7 @@ const PlatoCard = ({ plato, cantidad, onCantidadChange }: Props) => {
                     <button
                         type="button"
                         onClick={() => onCantidadChange(1)}
-                        className="mt-auto min-h-10 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-blue-700 active:scale-[0.98] sm:mt-0"
+                        className="mt-auto min-h-10 w-full rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-blue-700 active:scale-[0.98] sm:mt-0"
                     >
                         + Agregar
                     </button>

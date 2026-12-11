@@ -20,6 +20,8 @@ const Platos = () => {
     const queryClient = useQueryClient();
     const [idPlatosSeleccionados, setIdPlatosSeleccionados] = useState<SendPedido[]>([]);
     const [productoAEditar, setProductoAEditar] = useState<Producto | null>(null);
+    const [mostrarFormularioPlato, setMostrarFormularioPlato] = useState(false);
+    const [productoAEliminar, setProductoAEliminar] = useState<Producto | null>(null);
     const [mostrarPedido, setMostrarPedido] = useState(false);
     const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('TODAS');
     const [searchParams] = useSearchParams();
@@ -40,6 +42,7 @@ const Platos = () => {
             if (productoAEditar?.id === idEliminado) {
                 setProductoAEditar(null);
             }
+            setProductoAEliminar(null);
             queryClient.invalidateQueries({ queryKey: ['platos', tenantKey] });
             toast.success('Producto eliminado');
         },
@@ -50,18 +53,28 @@ const Platos = () => {
     });
     const eliminarProducto = eliminarProductoMutation.mutate;
 
+    const cerrarFormularioPlato = () => {
+        setMostrarFormularioPlato(false);
+        setProductoAEditar(null);
+    };
+
+    const abrirFormularioNuevo = () => {
+        setProductoAEditar(null);
+        setMostrarFormularioPlato(true);
+        document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
     useEffect(() => {
         const handleEditar = (event: Event) => {
             const producto = (event as CustomEvent<Producto>).detail;
             setProductoAEditar(producto);
+            setMostrarFormularioPlato(true);
             document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' });
             window.scrollTo({ top: 0, behavior: 'smooth' });
         };
         const handleEliminar = (event: Event) => {
-            const id = (event as CustomEvent<number>).detail;
-            if (window.confirm('¿Estás seguro de que querés eliminar este producto?')) {
-                eliminarProducto(id);
-            }
+            setProductoAEliminar((event as CustomEvent<Producto>).detail);
         };
 
         window.addEventListener(EVENTO_EDITAR_PRODUCTO, handleEditar);
@@ -70,7 +83,7 @@ const Platos = () => {
             window.removeEventListener(EVENTO_EDITAR_PRODUCTO, handleEditar);
             window.removeEventListener(EVENTO_ELIMINAR_PRODUCTO, handleEliminar);
         };
-    }, [eliminarProducto]);
+    }, []);
 
     const mutationConfirmarPedido = useMutation({
         mutationFn: async () => {
@@ -130,79 +143,99 @@ const Platos = () => {
         : gruposPorCategoria.filter((grupo) => grupo.key === categoriaSeleccionada);
 
     return (
-        <div className="w-full min-w-0 -mt-3 pt-3 pb-24 md:-mt-8 md:pt-8 md:pb-24">
-            {productoAEditar && (
-                <FormPlato
-                    productoAEditar={productoAEditar}
-                    onCancelEdit={() => setProductoAEditar(null)}
-                />
-            )}
+        <div className="w-full min-w-0 pb-24 md:-mt-8 md:pt-8">
+            {mostrarFormularioPlato ? (
+                <section className="mx-auto max-w-3xl">
+                    <button
+                        type="button"
+                        onClick={cerrarFormularioPlato}
+                        className="mb-4 inline-flex min-h-11 items-center rounded-xl px-3 font-semibold text-slate-700 transition-colors hover:bg-slate-200"
+                    >
+                        ← Volver al menú
+                    </button>
+                    <FormPlato
+                        productoAEditar={productoAEditar}
+                        onCancelEdit={cerrarFormularioPlato}
+                    />
+                </section>
+            ) : (
+                <>
+                    <header className="flex items-start justify-between gap-3 px-1 pb-4 pt-1 sm:px-2">
+                        <div>
+                            <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">Nuestro menú</h1>
+                            <p className="mt-1 text-sm text-slate-500">Elegí tus platos para armar el pedido.</p>
+                        </div>
+                        {user?.rolPrincipal === 'ROLE_ADMIN' && (
+                            <button
+                                type="button"
+                                onClick={abrirFormularioNuevo}
+                                className="inline-flex min-h-11 shrink-0 items-center rounded-xl bg-blue-600 px-3 text-sm font-bold text-white transition-colors hover:bg-blue-700 sm:px-4"
+                            >
+                                Nuevo Producto
+                            </button>
+                        )}
+                    </header>
 
-            <header className="px-1 pb-4 pt-1 sm:px-2">
-                <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">Nuestro menú</h1>
-                <p className="mt-1 text-sm text-slate-500">Elegí tus platos para armar el pedido.</p>
-            </header>
-
-            <nav
-                aria-label="Filtrar por categoría"
-                className="sticky top-0 z-30 -mx-3 mb-5 flex gap-2 overflow-x-auto border-b border-slate-200/70 bg-slate-50/95 px-3 py-2.5 backdrop-blur-md md:-mx-8 md:px-8"
-            >
-                <button
-                    type="button"
-                    onClick={() => setCategoriaSeleccionada('TODAS')}
-                    aria-pressed={categoriaSeleccionada === 'TODAS'}
-                    className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-                        categoriaSeleccionada === 'TODAS'
-                            ? 'bg-slate-900 text-white'
-                            : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                    }`}
-                >
-                    Todas
-                </button>
-                {gruposPorCategoria.map((grupo) => {
-                    return (
+                    <nav
+                        aria-label="Filtrar por categoría"
+                        className="sticky top-14 z-30 -mx-3 mb-5 flex gap-2 overflow-x-auto border-b border-slate-200 bg-slate-50 px-3 py-2.5 md:-mx-8 md:top-0 md:px-8"
+                    >
                         <button
-                            key={grupo.key}
                             type="button"
-                            onClick={() => setCategoriaSeleccionada(grupo.key)}
-                            aria-pressed={categoriaSeleccionada === grupo.key}
+                            onClick={() => setCategoriaSeleccionada('TODAS')}
+                            aria-pressed={categoriaSeleccionada === 'TODAS'}
                             className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-                                categoriaSeleccionada === grupo.key
+                                categoriaSeleccionada === 'TODAS'
                                     ? 'bg-slate-900 text-white'
                                     : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
                             }`}
                         >
-                            {grupo.titulo}
+                            Todas
                         </button>
-                    );
-                })}
-            </nav>
+                        {gruposPorCategoria.map((grupo) => (
+                            <button
+                                key={grupo.key}
+                                type="button"
+                                onClick={() => setCategoriaSeleccionada(grupo.key)}
+                                aria-pressed={categoriaSeleccionada === grupo.key}
+                                className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+                                    categoriaSeleccionada === grupo.key
+                                        ? 'bg-slate-900 text-white'
+                                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                                }`}
+                            >
+                                {grupo.titulo}
+                            </button>
+                        ))}
+                    </nav>
 
-            {isLoading && (
-                <section aria-label="Cargando menú" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                    {[0, 1, 2].map((item) => <PlatoCardSkeleton key={item} />)}
-                </section>
+                    {isLoading && (
+                        <section aria-label="Cargando menú" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                            {[0, 1, 2].map((item) => <PlatoCardSkeleton key={item} />)}
+                        </section>
+                    )}
+
+                    {!isLoading && gruposFiltrados.length === 0 && (
+                        <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+                            No hay platos en esta categoría.
+                        </p>
+                    )}
+
+                    <div className="space-y-8">
+                        {gruposFiltrados.map((grupo) => (
+                            <CategoriaPlatos
+                                key={grupo.key}
+                                titulo={grupo.titulo}
+                                productos={grupo.productos}
+                                cantidadDe={cantidadDe}
+                                actualizarCantidad={actualizarCantidad}
+                            />
+                        ))}
+                    </div>
+                </>
             )}
 
-            {!isLoading && gruposFiltrados.length === 0 && (
-                <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-                    No hay platos en esta categoría.
-                </p>
-            )}
-
-            <div className="space-y-8">
-                {gruposFiltrados.map((grupo) => (
-                    <CategoriaPlatos
-                        key={grupo.key}
-                        titulo={grupo.titulo}
-                        productos={grupo.productos}
-                        cantidadDe={cantidadDe}
-                        actualizarCantidad={actualizarCantidad}
-                    />
-                ))}
-            </div>
-
-            {totalItems > 0 && (
+            {totalItems > 0 && !mostrarFormularioPlato && (
                 <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] md:left-64">
                     <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
                         <div className="min-w-0">
@@ -220,6 +253,53 @@ const Platos = () => {
                             Ver Pedido ({totalItems}) · ${totalPrecio.toFixed(2)}
                         </button>
                     </div>
+                </div>
+            )}
+
+            {productoAEliminar && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+                    onMouseDown={(event) => {
+                        if (
+                            event.target === event.currentTarget
+                            && !eliminarProductoMutation.isPending
+                        ) {
+                            setProductoAEliminar(null);
+                        }
+                    }}
+                >
+                    <section
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby="eliminar-producto-title"
+                        aria-describedby="eliminar-producto-description"
+                        className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl sm:p-6"
+                    >
+                        <h2 id="eliminar-producto-title" className="text-lg font-extrabold text-slate-900">
+                            Eliminar producto
+                        </h2>
+                        <p id="eliminar-producto-description" className="mt-2 text-sm text-slate-600">
+                            ¿Querés eliminar <span className="font-bold text-slate-800">{productoAEliminar.nombre}</span>?
+                        </p>
+                        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                            <button
+                                type="button"
+                                disabled={eliminarProductoMutation.isPending}
+                                onClick={() => setProductoAEliminar(null)}
+                                className="min-h-11 w-full rounded-xl border border-slate-200 px-4 font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                type="button"
+                                disabled={eliminarProductoMutation.isPending}
+                                onClick={() => eliminarProducto(productoAEliminar.id)}
+                                className="min-h-11 w-full rounded-xl bg-red-600 px-4 font-bold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-red-300 sm:w-auto"
+                            >
+                                {eliminarProductoMutation.isPending ? 'Eliminando...' : 'Eliminar producto'}
+                            </button>
+                        </div>
+                    </section>
                 </div>
             )}
 

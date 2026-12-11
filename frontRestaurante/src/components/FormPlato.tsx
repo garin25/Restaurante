@@ -150,20 +150,11 @@ const FormPlato = ({ productoAEditar, onCancelEdit }: FormPlatoProps) => {
     const categorias: Categoria[] = data.categorias ?? [];
 
     return (
-        <div className="max-w-3xl mx-auto p-6 bg-white rounded-xl shadow-md mb-8">
-            <div className="flex items-center justify-between gap-4 mb-6">
-                <h1 className="text-3xl font-bold text-slate-800">
+        <div className="max-w-3xl mx-auto mb-8 rounded-xl bg-white p-4 shadow-md sm:p-6">
+            <div className="mb-6">
+                <h1 className="text-2xl font-bold text-slate-800 sm:text-3xl">
                     {productoAEditar ? `Editar Plato: ${productoAEditar.nombre}` : 'Crear Nuevo Plato'}
                 </h1>
-                {productoAEditar && (
-                    <button
-                        type="button"
-                        onClick={onCancelEdit}
-                        className="shrink-0 rounded-md bg-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-300"
-                    >
-                        Cancelar edición
-                    </button>
-                )}
             </div>
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
@@ -338,21 +329,33 @@ const FormPlato = ({ productoAEditar, onCancelEdit }: FormPlatoProps) => {
                     </div>
                 </div>
 
-                <button
-                    type="submit"
-                    disabled={isSubmitting || guardarPlatoMutation.isPending || subiendoImagen}
-                    className={`w-full py-3 px-4 rounded-md text-white font-bold transition-colors ${
-                        isSubmitting || guardarPlatoMutation.isPending || subiendoImagen
-                            ? 'bg-orange-300 cursor-not-allowed'
-                            : 'bg-orange-500 hover:bg-orange-600'
-                    }`}
-                >
-                    {isSubmitting || guardarPlatoMutation.isPending
-                        ? 'Guardando...'
-                        : productoAEditar
-                            ? 'Guardar Cambios'
-                            : 'Guardar Plato'}
-                </button>
+                <div className={onCancelEdit ? 'grid grid-cols-2 gap-3' : ''}>
+                    {onCancelEdit && (
+                        <button
+                            type="button"
+                            disabled={isSubmitting || guardarPlatoMutation.isPending || subiendoImagen}
+                            onClick={onCancelEdit}
+                            className="min-h-12 rounded-md border border-slate-200 px-3 font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            Cancelar
+                        </button>
+                    )}
+                    <button
+                        type="submit"
+                        disabled={isSubmitting || guardarPlatoMutation.isPending || subiendoImagen}
+                        className={`min-h-12 w-full rounded-md px-4 py-3 font-bold text-white transition-colors ${
+                            isSubmitting || guardarPlatoMutation.isPending || subiendoImagen
+                                ? 'bg-orange-300 cursor-not-allowed'
+                                : 'bg-orange-500 hover:bg-orange-600'
+                        }`}
+                    >
+                        {isSubmitting || guardarPlatoMutation.isPending
+                            ? 'Guardando...'
+                            : productoAEditar
+                                ? 'Guardar Cambios'
+                                : 'Guardar Plato'}
+                    </button>
+                </div>
             </form>
         </div>
     );
