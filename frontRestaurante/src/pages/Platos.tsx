@@ -54,6 +54,7 @@ const Platos = () => {
         const handleEditar = (event: Event) => {
             const producto = (event as CustomEvent<Producto>).detail;
             setProductoAEditar(producto);
+            document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' });
             window.scrollTo({ top: 0, behavior: 'smooth' });
         };
         const handleEliminar = (event: Event) => {
@@ -129,7 +130,7 @@ const Platos = () => {
         : gruposPorCategoria.filter((grupo) => grupo.key === categoriaSeleccionada);
 
     return (
-        <div className="w-full min-w-0 pb-40 md:pb-28">
+        <div className="w-full min-w-0 -mt-3 pt-3 pb-24 md:-mt-8 md:pt-8 md:pb-24">
             {productoAEditar && (
                 <FormPlato
                     productoAEditar={productoAEditar}
@@ -144,7 +145,7 @@ const Platos = () => {
 
             <nav
                 aria-label="Filtrar por categoría"
-                className="sticky top-0 z-20 -mx-3 mb-5 flex gap-2 overflow-x-auto border-y border-slate-200 bg-slate-50/95 px-3 py-3 backdrop-blur md:-mx-8 md:px-8"
+                className="sticky top-0 z-30 -mx-3 mb-5 flex gap-2 overflow-x-auto border-b border-slate-200/70 bg-slate-50/95 px-3 py-2.5 backdrop-blur-md md:-mx-8 md:px-8"
             >
                 <button
                     type="button"
@@ -202,7 +203,7 @@ const Platos = () => {
             </div>
 
             {totalItems > 0 && (
-                <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 border-t border-slate-200 bg-white/95 p-3 shadow-[0_-8px_24px_rgba(15,23,42,0.12)] backdrop-blur md:bottom-0 md:left-64 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+                <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] md:left-64">
                     <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
                         <div className="min-w-0">
                             <p className="text-xs font-medium text-slate-500">

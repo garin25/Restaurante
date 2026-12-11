@@ -17,10 +17,12 @@ const obtenerClaveMesa = (sesionMesaId?: string | null, numeroMesa?: number | nu
 };
 
 const ESTADOS_CUENTA_CERRADA = new Set(['COBRADO', 'PAGADO', 'CERRADO', 'CANCELADO']);
+type FiltroPedidos = 'TODOS' | 'PENDIENTES' | 'CUENTA' | 'LISTOS';
 
 const Pedidos = () => {
     const { user } = useAuth();
     const queryClient = useQueryClient();
+    const [filtroActivo, setFiltroActivo] = useState<FiltroPedidos>('TODOS');
     const [mesasConCuentaSolicitada, setMesasConCuentaSolicitada] = useState<Set<string>>(
         () => new Set()
     );
@@ -50,14 +52,14 @@ const Pedidos = () => {
     const baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080';
 
     const pedidosCargados: Pedido[] = data?.pages.flatMap((page) => page.content) ?? [];
-    const obtenerPrioridadCamarero = (pedido: Pedido): number => {
+    const tieneCuentaSolicitada = (pedido: Pedido) => {
         const claveMesa = obtenerClaveMesa(pedido.sesionMesaId, pedido.numeroMesa);
-        const pidioCuenta =
-            pedido.cuentaSolicitada === true ||
-            (claveMesa != null && mesasConCuentaSolicitada.has(claveMesa));
-
+        return pedido.cuentaSolicitada === true
+            || (claveMesa != null && mesasConCuentaSolicitada.has(claveMesa));
+    };
+    const obtenerPrioridadCamarero = (pedido: Pedido): number => {
         if (pedido.estado === 'PENDIENTE') return 0;
-        if (pidioCuenta) return 1;
+        if (tieneCuentaSolicitada(pedido)) return 1;
         if (pedido.estado === 'ENTREGADO' || pedido.estado === 'LISTO') return 2;
         if (pedido.estado === 'EN_COCINA') return 3;
         return 4;
@@ -73,6 +75,21 @@ const Pedidos = () => {
                 )
                 .map(({ pedido }) => pedido)
             : pedidosCargados;
+
+    const pedidosPorFiltro: Record<FiltroPedidos, Pedido[]> = {
+            TODOS: pedidosVisibles,
+            PENDIENTES: pedidosVisibles.filter((pedido) => pedido.estado === 'PENDIENTE'),
+            CUENTA: pedidosVisibles.filter(tieneCuentaSolicitada),
+            LISTOS: pedidosVisibles.filter(
+                (pedido) => pedido.estado === 'LISTO' || pedido.estado === 'ENTREGADO'
+            ),
+    };
+    const filtros: { id: FiltroPedidos; etiqueta: string }[] = [
+            { id: 'TODOS', etiqueta: 'Todos' },
+            { id: 'PENDIENTES', etiqueta: 'Pendientes' },
+            { id: 'CUENTA', etiqueta: 'Cuenta' },
+            { id: 'LISTOS', etiqueta: 'Listos' },
+    ];
 
     useEffect(() => {
         if (!user?.restauranteId) return;
@@ -206,10 +223,43 @@ const Pedidos = () => {
     }, [queryClient, user?.restauranteId, baseUrl]);
 
     return (
-        <div className="p-4 md:p-6 flex flex-col h-full">
-            <h1 className='text-2xl font-bold mb-6 text-slate-800'>
-                Panel de Comandas
-            </h1>
+        <div className="flex min-h-full flex-col -mt-3 p-3 pt-6 sm:p-4 sm:pt-7 md:-mt-8 md:p-6 md:pt-14">
+            <header className="mb-4">
+                <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">
+                    Panel de Comandas
+                </h1>
+                <p className="mt-1 text-sm text-slate-500">Seguimiento de pedidos en tiempo real.</p>
+            </header>
+
+            <nav
+                aria-label="Filtrar comandas por estado"
+                className="sticky top-0 z-30 -mx-6 mb-6 flex flex-nowrap justify-between gap-1.5 border-b border-slate-200/70 bg-slate-50/95 px-3 py-2.5 backdrop-blur-md sm:-mx-7 sm:px-7 md:-mx-14 md:px-14"
+            >
+                {filtros.map((filtro) => (
+                    <button
+                        key={filtro.id}
+                        type="button"
+                        aria-pressed={filtroActivo === filtro.id}
+                        onClick={() => setFiltroActivo(filtro.id)}
+                        className={`inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
+                            filtroActivo === filtro.id
+                                ? 'bg-slate-900 text-white shadow-sm'
+                                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                        }`}
+                    >
+                        {filtro.etiqueta}
+                        <span
+                            className={`rounded-full px-1 py-0.5 text-[10px] leading-none font-bold ${
+                                filtroActivo === filtro.id
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-slate-100 text-slate-600'
+                            }`}
+                        >
+                            {pedidosPorFiltro[filtro.id].length}
+                        </span>
+                    </button>
+                ))}
+            </nav>
 
             {isLoading && (
                 <div
@@ -221,17 +271,19 @@ const Pedidos = () => {
             )}
 
             {data && (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                    {pedidosVisibles.map((pedido) => (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    {pedidosPorFiltro[filtroActivo].map((pedido) => (
                         <PedidoCard
                             key={pedido.id}
                             pedido={pedido}
-                            cuentaSolicitada={pedido.cuentaSolicitada === true
-                                || mesasConCuentaSolicitada.has(
-                                    obtenerClaveMesa(pedido.sesionMesaId, pedido.numeroMesa) ?? ''
-                                )}
+                            cuentaSolicitada={tieneCuentaSolicitada(pedido)}
                         />
                     ))}
+                    {pedidosPorFiltro[filtroActivo].length === 0 && !isLoading && (
+                        <p className="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+                            No hay pedidos en este filtro.
+                        </p>
+                    )}
                 </div>
             )}
 

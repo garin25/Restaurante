@@ -256,7 +256,7 @@ const CartaQR = () => {
     return (
         <div className="min-h-screen bg-slate-50 pb-28">
             {/* Header */}
-            <header className="bg-slate-900 text-white px-4 py-4 sticky top-0 z-30 shadow-md">
+            <header className="bg-slate-900 text-white px-4 py-4">
                 <div className="max-w-2xl mx-auto flex items-center justify-between">
                     <div>
                         <h1 className="text-lg font-extrabold leading-tight">
@@ -363,7 +363,7 @@ const CartaQR = () => {
                 )}
 
                 {/* Filtro por categoría */}
-                <section className="sticky top-16 z-20 -mx-4 flex gap-2 overflow-x-auto border-y border-slate-200 bg-slate-50/95 px-4 py-3 pb-3 backdrop-blur">
+                <section className="sticky top-0 z-30 -mx-4 flex gap-2 overflow-x-auto border-b border-slate-200 bg-white/95 px-4 py-3 pb-3 backdrop-blur">
                     <button
                         type="button"
                         onClick={() => setCategoriaSeleccionada('TODAS')}
@@ -460,7 +460,7 @@ const CartaQR = () => {
 
             {/* Barra inferior fija del carrito */}
             {totalItems > 0 && (
-                <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-lg">
+                <div className="fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
                     <div className="max-w-2xl mx-auto flex items-center justify-between gap-4">
                         <div className="shrink-0">
                             <p className="text-xs text-slate-500 font-medium">

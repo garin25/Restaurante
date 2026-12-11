@@ -108,10 +108,20 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
     };
 
     // 2. BUSCAMOS EL COLOR (Si el estado no existe en el diccionario, usamos slate-800 por defecto)
-    const colorCabecera = estilosPorEstado[pedido.estado] || "bg-slate-800 text-white";
+    const pidioCuenta = cuentaSolicitada || pedido.cuentaSolicitada === true;
+    const colorCabecera = pidioCuenta
+        ? "bg-amber-500 text-slate-950"
+        : estilosPorEstado[pedido.estado] || "bg-slate-800 text-white";
+    const estadoFormateado = pedido.estado
+        .toLowerCase()
+        .split('_')
+        .map((parte) => parte.charAt(0).toUpperCase() + parte.slice(1))
+        .join(' ');
     const puedeVerCuenta =
         user?.rolPrincipal === "ROLE_ADMIN" || user?.rolPrincipal === "ROLE_CAMARERO";
+    const puedeGestionarPedido = puedeVerCuenta;
     const pedidoListo = pedido.estado === "LISTO" || pedido.estado === "ENTREGADO";
+    const puedeEnviarACocina = puedeGestionarPedido && pedido.estado === "PENDIENTE";
     const detallesCuenta = pedido.detalles.map((detalle) => {
         const subtotal = Number.isFinite(detalle.subtotal)
             ? detalle.subtotal
@@ -131,25 +141,22 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
         <div className={`flex flex-col bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden transition-all hover:shadow-md`}>
             
             {/* 3. APLICAMOS EL COLOR DINÁMICO AQUÍ */}
-            <div className={`${colorCabecera} px-5 py-3 flex justify-between items-center transition-colors duration-300`}>
-                <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xl font-black tracking-wider">PEDIDO #{pedido.id}</span>
+            <div className={`${colorCabecera} flex min-h-14 items-center justify-between gap-2 px-3 py-2 transition-colors duration-300 sm:px-5`}>
+                <div className="flex min-w-0 items-center gap-2">
+                    <span className="whitespace-nowrap text-base font-black tracking-wide sm:text-lg">
+                        PEDIDO #{pedido.id}
+                    </span>
                     {pedido.numeroMesa != null && (
-                        <span className="bg-white text-slate-900 border border-white/80 px-2.5 py-1 rounded-full text-xs font-extrabold tracking-wide shadow-sm">
+                        <span className="whitespace-nowrap rounded-full border border-white/80 bg-white px-2 py-1 text-[10px] font-extrabold tracking-wide text-slate-900 shadow-sm sm:px-2.5 sm:text-xs">
                             Mesa #{pedido.numeroMesa}
                         </span>
                     )}
-                    {(cuentaSolicitada || pedido.cuentaSolicitada === true) && (
-                        <span
-                            role="status"
-                            className="bg-amber-300 text-amber-950 border border-amber-100 px-2.5 py-1 rounded-full text-xs font-extrabold tracking-wide shadow-sm"
-                        >
-                            💳 Pidió la cuenta
-                        </span>
-                    )}
                 </div>
-                <span className="bg-white/25 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest shadow-sm">
-                    {pedido.estado}
+                <span
+                    role={pidioCuenta ? 'status' : undefined}
+                    className="max-w-[48%] shrink-0 whitespace-nowrap rounded-full bg-white/25 px-2.5 py-1 text-[10px] font-bold shadow-sm sm:px-3 sm:text-xs"
+                >
+                    {pidioCuenta ? '💳 Pidió cuenta' : estadoFormateado}
                 </span>
             </div>
 
@@ -169,10 +176,10 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                         <div className="flex-1 flex justify-between items-center">
                             <div className="flex items-center gap-3">
                                 {/* LA CANTIDAD */}
-                                <span className="bg-slate-100 text-slate-700 font-black text-xl px-3 py-1 rounded-lg">
+                                <span className="rounded-lg bg-slate-100 px-3 py-1 text-base font-bold text-slate-700">
                                     {detalle.cantidad}x
                                 </span>
-                                <h2 className="text-slate-800 font-bold text-lg leading-tight">
+                                <h2 className="text-base font-bold leading-tight text-slate-800">
                                     {detalle.producto.nombre}
                                 </h2>
                             </div>
@@ -182,36 +189,44 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
             </div>
 
             {/* BOTONERA */}
-            <div className="bg-slate-50 p-4 border-t border-slate-100 mt-auto">
-                <div className="grid gap-2">
-                    {puedeVerCuenta && pedidoListo && (
+            <div className="mt-auto border-t border-slate-100 bg-slate-50 p-4">
+                {puedeGestionarPedido && (
+                    <div className="mt-auto flex items-center gap-2 pt-3">
+                        {puedeVerCuenta && pedidoListo && (
+                            <button
+                                type="button"
+                                onClick={() => setMostrarCuenta(true)}
+                                className={`h-11 flex-1 whitespace-nowrap rounded-xl px-3 text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-1.5 ${
+                                    pidioCuenta
+                                        ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                                        : 'bg-slate-900 text-white hover:bg-slate-800'
+                                }`}
+                            >
+                                <ReceiptText className="h-4 w-4 shrink-0" />
+                                {pidioCuenta ? 'Cobrar Cuenta' : 'Ver Cuenta'}
+                            </button>
+                        )}
+                        {puedeEnviarACocina && (
+                            <button
+                                className="h-11 flex-1 whitespace-nowrap rounded-xl bg-orange-500 px-3 text-sm font-bold text-white shadow-sm transition-transform flex items-center justify-center gap-1.5 active:scale-95 hover:bg-orange-600"
+                                onClick={() => mutationCocinarPedido.mutate()}
+                            >
+                                <span>👨‍🍳</span>
+                                A Cocina
+                            </button>
+                        )}
                         <button
-                            type="button"
-                            onClick={() => setMostrarCuenta(true)}
-                            className="bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition-colors flex justify-center items-center gap-2"
-                        >
-                            <ReceiptText className="w-5 h-5" />
-                            Ver Cuenta
-                        </button>
-                    )}
-                    {(user?.rolPrincipal === "ROLE_ADMIN" || user?.rolPrincipal === "ROLE_CAMARERO") && pedido.estado === "PENDIENTE" && (
-                        <button 
-                            className="bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition-transform active:scale-95 flex justify-center items-center gap-2" 
-                            onClick={() => mutationCocinarPedido.mutate()}
-                        >
-                            <span className="text-xl">👨‍🍳</span> Enviar a la cocina
-                        </button>
-                    )} 
-                    
-                    {(user?.rolPrincipal === "ROLE_ADMIN" || user?.rolPrincipal === "ROLE_CAMARERO") && (
-                        <button 
-                            className="bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition-transform active:scale-95 flex justify-center items-center gap-2" 
+                            className={`h-11 whitespace-nowrap rounded-xl bg-blue-500 text-sm font-bold text-white shadow-sm transition-transform flex items-center justify-center gap-1.5 active:scale-95 hover:bg-blue-600 ${
+                                pedido.estado === 'EN_COCINA' ? 'w-full' : 'shrink-0 px-3.5'
+                            }`}
                             onClick={() => handleEditarPedido(pedido.id)}
                         >
                             Editar
                         </button>
-                    )}
+                    </div>
+                )}
 
+                <div className="grid gap-2">
                     {(user?.rolPrincipal === "ROLE_ADMIN" || user?.rolPrincipal === "ROLE_COCINERO") && pedido.estado === "EN_COCINA" && (
                         <>
                             <div className="flex gap-2">
@@ -220,7 +235,7 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                         key={minutos}
                                         type="button"
                                         disabled={mutationActualizarDemora.isPending}
-                                        className="flex-1 bg-amber-100 hover:bg-amber-200 disabled:opacity-50 text-amber-900 font-bold py-2 px-3 rounded-xl transition-colors"
+                                        className="h-11 flex-1 whitespace-nowrap rounded-xl bg-amber-100 px-3 text-sm font-bold text-amber-900 transition-colors flex items-center justify-center gap-1.5 hover:bg-amber-200 disabled:opacity-50"
                                         onClick={() => mutationActualizarDemora.mutate(minutos)}
                                     >
                                         +{minutos} min
@@ -228,7 +243,7 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                 ))}
                             </div>
                             <button
-                                className="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition-transform active:scale-95 flex justify-center items-center gap-2"
+                                className="h-11 whitespace-nowrap rounded-xl bg-green-500 px-4 text-sm font-bold text-white shadow-sm transition-transform flex items-center justify-center gap-1.5 active:scale-95 hover:bg-green-600"
                                 onClick={() => mutationEntregarPedido.mutate()}
                             >
                                 Llamar Camarero
