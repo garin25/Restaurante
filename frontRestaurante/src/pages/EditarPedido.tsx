@@ -5,7 +5,7 @@ import { api } from '../api/axiosConfig';
 import type { DetallePedido } from '../interfaces/detallePedido.interface';
 import type { Producto } from '../interfaces/producto.interface';
 import type { SendPedido } from '../interfaces/send.pedido.interface';
-import { CarruselNativo } from '../components/CarruselNativo';
+import CategoriaPlatos from '../components/CategoriaPlatos';
 import { agruparProductosPorCategoria } from '../utils/productosPorCategoria';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
@@ -252,13 +252,14 @@ const guardarCambios = async () => {
             {isLoadingProductos && <p>Cargando Productos...</p>}
             {!isLoadingProductos && productosAMostrar && (<p className="text-center text-2xl font-bold mb-6 text-slate-800 px-4 m-8">Clickee el producto a agregar</p>)}
             {!isLoadingProductos && gruposAMostrar.map((grupo) => (
-                <CarruselNativo
+                <CategoriaPlatos
                     key={grupo.key}
                     titulo={grupo.titulo}
                     productos={grupo.productos}
-                    haciendoPedido={false}
-                    agregandoAlPedido={true}
-                    agregarProducto={agregarProducto}
+                    cantidadDe={() => 0}
+                    actualizarCantidad={(idProducto, cantidad) => {
+                        if (cantidad > 0) agregarProducto({ idProducto, cantidad });
+                    }}
                 />
             ))}
         </>

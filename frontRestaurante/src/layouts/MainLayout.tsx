@@ -56,7 +56,7 @@ const MainLayout = () => {
 
   return (
     <div className="flex flex-col md:flex-row h-screen bg-slate-50 overflow-hidden">
-      <main className="flex-1 min-w-0 overflow-y-auto p-4 md:p-8">
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 md:p-8">
         {user?.rolPrincipal === 'ROLE_ADMIN' && miRestaurante?.codigoInvitacion && (
           <header className="flex flex-wrap items-center justify-between gap-2 mb-5 pb-3 border-b border-slate-200">
             <span className="text-sm font-semibold text-slate-600">
@@ -82,17 +82,16 @@ const MainLayout = () => {
         <Outlet />
       </main>
 
-      {/* MENÚ (Sidebar en Desktop / Bottom Bar en Mobile) */}
-      <aside className="order-last md:order-first w-full md:w-64 bg-slate-900 text-slate-300 shrink-0 p-2 md:p-5 border-t border-slate-800 md:border-t-0 z-50 shadow-2xl md:shadow-none">
+      <aside className="order-last z-50 w-full shrink-0 border-t border-slate-800 bg-slate-900 p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] text-slate-300 shadow-2xl md:order-first md:w-64 md:border-t-0 md:p-5 md:shadow-none">
         <h2 className="hidden md:block text-2xl font-bold mb-8 text-white">
           Mi Restaurante
         </h2>
 
-        <nav className="flex flex-row justify-around md:flex-col md:gap-2 items-center md:items-start overflow-x-auto w-full">
+        <nav aria-label="Navegación principal" className="flex w-full flex-row items-center justify-around overflow-x-auto md:flex-col md:items-start md:gap-2">
           {user?.rolPrincipal === 'ROLE_ADMIN' && (
             <Link
               to="/dashboard"
-              className="flex flex-col md:flex-row items-center gap-1 md:gap-3 text-xs md:text-base hover:text-white hover:bg-slate-800 md:w-full md:p-3 rounded-xl transition-all"
+              className="flex min-w-[4rem] flex-col items-center gap-1 rounded-xl px-2 py-1 text-[11px] transition-all hover:bg-slate-800 hover:text-white md:w-full md:flex-row md:gap-3 md:p-3 md:text-base"
             >
               <Home className="w-6 h-6 md:w-5 md:h-5 text-slate-400" />
               <span>Dashboard</span>
@@ -101,7 +100,7 @@ const MainLayout = () => {
           <Link
             to="/platos"
             onMouseEnter={precargarPlatos}
-            className="flex flex-col md:flex-row items-center gap-1 md:gap-3 text-xs md:text-base hover:text-white hover:bg-slate-800 md:w-full md:p-3 rounded-xl transition-all"
+            className="flex min-w-[4rem] flex-col items-center gap-1 rounded-xl px-2 py-1 text-[11px] transition-all hover:bg-slate-800 hover:text-white md:w-full md:flex-row md:gap-3 md:p-3 md:text-base"
           >
             <UtensilsCrossed className="w-6 h-6 md:w-5 md:h-5 text-slate-400" />
             <span>Menú</span>
@@ -110,7 +109,7 @@ const MainLayout = () => {
           <Link
             to="/pedidos"
             onMouseEnter={precargarPedidos}
-            className="flex flex-col md:flex-row items-center gap-1 md:gap-3 text-xs md:text-base hover:text-white hover:bg-slate-800 md:w-full md:p-3 rounded-xl transition-all"
+            className="flex min-w-[4rem] flex-col items-center gap-1 rounded-xl px-2 py-1 text-[11px] transition-all hover:bg-slate-800 hover:text-white md:w-full md:flex-row md:gap-3 md:p-3 md:text-base"
           >
             <ChefHat className="w-6 h-6 md:w-5 md:h-5 text-slate-400" />
             <span>Cocina</span>
@@ -119,7 +118,7 @@ const MainLayout = () => {
           {(user?.rolPrincipal === 'ROLE_ADMIN' || user?.rolPrincipal === 'ROLE_GERENTE') && (
             <Link
               to="/recursos"
-              className="flex flex-col md:flex-row items-center gap-1 md:gap-3 text-xs md:text-base hover:text-white hover:bg-slate-800 md:w-full md:p-3 rounded-xl transition-all"
+              className="flex min-w-[4rem] flex-col items-center gap-1 rounded-xl px-2 py-1 text-[11px] transition-all hover:bg-slate-800 hover:text-white md:w-full md:flex-row md:gap-3 md:p-3 md:text-base"
             >
               <Package className="w-6 h-6 md:w-5 md:h-5 text-slate-400" />
               <span>Recursos</span>
@@ -128,7 +127,7 @@ const MainLayout = () => {
 
           <button
             onClick={handleLogout}
-            className="flex flex-col md:flex-row items-center gap-1 md:gap-3 text-xs md:text-base text-red-400 hover:text-red-300 hover:bg-red-400/10 md:w-full md:p-3 rounded-xl transition-all md:mt-4 md:mt-auto md:ml-0"
+            className="flex min-w-[4rem] flex-col items-center gap-1 rounded-xl px-2 py-1 text-[11px] text-red-400 transition-all hover:bg-red-400/10 hover:text-red-300 md:mt-4 md:w-full md:flex-row md:gap-3 md:p-3 md:text-base"
           >
             <LogOut className="w-6 h-6 md:w-5 md:h-5" />
             <span>Salir</span>

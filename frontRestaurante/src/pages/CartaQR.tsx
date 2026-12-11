@@ -363,7 +363,7 @@ const CartaQR = () => {
                 )}
 
                 {/* Filtro por categoría */}
-                <section className="flex gap-2 overflow-x-auto pb-1">
+                <section className="sticky top-16 z-20 -mx-4 flex gap-2 overflow-x-auto border-y border-slate-200 bg-slate-50/95 px-4 py-3 pb-3 backdrop-blur">
                     <button
                         type="button"
                         onClick={() => setCategoriaSeleccionada('TODAS')}
@@ -390,44 +390,68 @@ const CartaQR = () => {
                 </section>
 
                 {/* Lista de productos */}
-                <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
                     {productosFiltrados.map((producto) => (
                         <div
                             key={producto.id}
-                            className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm flex flex-col"
+                            className="flex flex-row overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:flex-col"
                         >
                             {producto.imagenUrl ? (
                                 <img
                                     src={producto.imagenUrl}
                                     alt={producto.nombre}
-                                    className="w-full h-40 object-cover"
+                                    className="order-2 h-24 w-24 shrink-0 object-cover sm:order-1 sm:h-40 sm:w-full"
                                     loading="lazy"
                                 />
                             ) : (
-                                <div className="w-full h-40 bg-slate-100 flex items-center justify-center text-slate-400">
-                                    <UtensilsCrossed className="w-10 h-10" />
+                                <div className="order-2 flex h-24 w-24 shrink-0 items-center justify-center bg-slate-100 text-slate-400 sm:order-1 sm:h-40 sm:w-full">
+                                    <UtensilsCrossed className="h-8 w-8 sm:h-10 sm:w-10" />
                                 </div>
                             )}
 
-                            <div className="p-4 flex flex-col flex-1">
-                                <div className="flex justify-between items-start gap-2 mb-1">
-                                    <h3 className="font-bold text-slate-800 leading-tight">
+                            <div className="order-1 flex min-w-0 flex-1 flex-col p-3 sm:order-2 sm:p-4">
+                                <div className="mb-1 flex items-start justify-between gap-2">
+                                    <h3 className="line-clamp-2 font-bold leading-tight text-slate-800">
                                         {producto.nombre}
                                     </h3>
-                                    <span className="font-extrabold text-orange-600 whitespace-nowrap">
+                                    <span className="whitespace-nowrap text-sm font-extrabold text-orange-600 sm:text-base">
                                         ${producto.precio}
                                     </span>
                                 </div>
-                                <p className="text-xs text-slate-500 line-clamp-2 mb-4 flex-1">
+                                <p className="mb-2 line-clamp-2 flex-1 text-xs text-slate-500 sm:mb-4">
                                     {producto.descripcion}
                                 </p>
-                                <button
-                                    type="button"
-                                    onClick={() => agregarAlCarrito(producto)}
-                                    className="w-full bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold py-2.5 rounded-xl transition-colors"
-                                >
-                                    + Agregar
-                                </button>
+                                {carrito.some((item) => item.producto.id === producto.id) ? (
+                                    <div className="mt-auto flex items-center justify-end gap-3">
+                                        <button
+                                            type="button"
+                                            aria-label={`Quitar una unidad de ${producto.nombre}`}
+                                            onClick={() => actualizarCantidad(producto.id, -1)}
+                                            className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-slate-700 transition-colors hover:bg-slate-100"
+                                        >
+                                            <Minus className="h-4 w-4" />
+                                        </button>
+                                        <span aria-live="polite" className="min-w-5 text-center font-bold text-slate-800">
+                                            {carrito.find((item) => item.producto.id === producto.id)?.cantidad}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            aria-label={`Agregar una unidad de ${producto.nombre}`}
+                                            onClick={() => agregarAlCarrito(producto)}
+                                            className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-900 text-white transition-colors hover:bg-slate-800"
+                                        >
+                                            <Plus className="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={() => agregarAlCarrito(producto)}
+                                        className="mt-auto min-h-10 w-full rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-slate-800 active:scale-[0.98] sm:mt-0"
+                                    >
+                                        + Agregar
+                                    </button>
+                                )}
                             </div>
                         </div>
                     ))}
@@ -436,21 +460,21 @@ const CartaQR = () => {
 
             {/* Barra inferior fija del carrito */}
             {totalItems > 0 && (
-                <div className="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 p-4 z-40 shadow-lg">
+                <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-lg">
                     <div className="max-w-2xl mx-auto flex items-center justify-between gap-4">
-                        <div>
+                        <div className="shrink-0">
                             <p className="text-xs text-slate-500 font-medium">
                                 {totalItems} {totalItems === 1 ? 'ítem' : 'ítems'} en tu pedido
                             </p>
-                            <p className="text-lg font-extrabold text-slate-900">${totalPrecio}</p>
+                            <p className="text-lg font-extrabold text-slate-900">${totalPrecio.toFixed(2)}</p>
                         </div>
                         <button
                             type="button"
                             onClick={() => setMostrarCarrito(true)}
-                            className="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white font-bold px-5 py-3 rounded-xl transition-colors"
+                            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-orange-500 px-3 text-sm font-bold text-white transition-colors hover:bg-orange-600 sm:flex-none sm:px-5"
                         >
-                            <ShoppingBag className="w-5 h-5" />
-                            Ver Pedido
+                            <ShoppingBag className="h-5 w-5 shrink-0" />
+                            <span>Ver Pedido ({totalItems}) · ${totalPrecio.toFixed(2)}</span>
                         </button>
                     </div>
                 </div>
@@ -458,10 +482,20 @@ const CartaQR = () => {
 
             {/* Modal / Drawer del Carrito */}
             {mostrarCarrito && (
-                <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center">
-                    <div className="bg-white w-full max-w-lg rounded-t-2xl sm:rounded-2xl p-5 max-h-[85vh] flex flex-col">
+                <div
+                    className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) setMostrarCarrito(false);
+                    }}
+                >
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="carta-pedido-title"
+                        className="drawer-slide-up flex max-h-[88vh] w-full max-w-lg flex-col rounded-t-3xl bg-white p-5 sm:rounded-3xl"
+                    >
                         <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-                            <h2 className="text-lg font-bold text-slate-900">
+                            <h2 id="carta-pedido-title" className="text-lg font-bold text-slate-900">
                                 Tu Pedido · Mesa #{numeroMesa}
                             </h2>
                             <button
@@ -524,7 +558,7 @@ const CartaQR = () => {
                         <div className="pt-3 border-t border-slate-200 space-y-3">
                             <div className="flex justify-between font-extrabold text-slate-900 text-lg">
                                 <span>Total</span>
-                                <span>${totalPrecio}</span>
+                                <span>${totalPrecio.toFixed(2)}</span>
                             </div>
                             <button
                                 type="button"
@@ -535,6 +569,17 @@ const CartaQR = () => {
                                 {confirmarPedidoMutation.isPending
                                     ? 'Enviando pedido...'
                                     : 'Confirmar Pedido'}
+                            </button>
+                            <button
+                                type="button"
+                                disabled={confirmarPedidoMutation.isPending}
+                                onClick={() => {
+                                    setCarrito([]);
+                                    setMostrarCarrito(false);
+                                }}
+                                className="w-full rounded-xl border border-slate-200 py-3 font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                Cancelar
                             </button>
                         </div>
                     </div>
