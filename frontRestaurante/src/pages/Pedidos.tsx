@@ -224,7 +224,7 @@ const Pedidos = () => {
     }, [queryClient, user?.restauranteId, baseUrl]);
 
     return (
-        <div className="flex min-h-full flex-col px-3 pb-3 pt-4 sm:px-4 sm:pb-4 md:px-0 md:pb-6 md:pt-6">
+        <div className="flex min-h-full flex-col px-3 pb-3 pt-4 sm:px-4 sm:pb-4 md:px-0 md:pb-6 md:pt-2">
             <header className="mb-4">
                 <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">
                     Panel de Comandas

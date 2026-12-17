@@ -29,6 +29,7 @@ export const EditarPedido = () => {
     const pedidoId = id ?? '';
     const [borradorLocal, setBorradorLocal] = useState<BorradorPedido | null>(null);
     const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('TODAS');
+    const [detalleAEliminar, setDetalleAEliminar] = useState<DetallePedido | null>(null);
 
     const {
         data: productos,
@@ -236,7 +237,7 @@ export const EditarPedido = () => {
                                         <button
                                             type="button"
                                             aria-label={`Eliminar ${detalle.producto.nombre} del pedido`}
-                                            onClick={() => eliminarProducto(detalle)}
+                                            onClick={() => setDetalleAEliminar(detalle)}
                                             className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 text-red-600"
                                         >
                                             <Trash2 className="h-4 w-4" />
@@ -300,7 +301,7 @@ export const EditarPedido = () => {
                                                 <button
                                                     type="button"
                                                     aria-label={`Eliminar ${detalle.producto.nombre} del pedido`}
-                                                    onClick={() => eliminarProducto(detalle)}
+                                                    onClick={() => setDetalleAEliminar(detalle)}
                                                     className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-600 transition-colors hover:bg-red-100"
                                                 >
                                                     <Trash2 className="h-4 w-4" />
@@ -363,6 +364,51 @@ export const EditarPedido = () => {
                     </>
                 )}
             </section>
+
+            {detalleAEliminar && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) {
+                            setDetalleAEliminar(null);
+                        }
+                    }}
+                >
+                    <section
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby="eliminar-detalle-title"
+                        aria-describedby="eliminar-detalle-description"
+                        className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl sm:p-6"
+                    >
+                        <h2 id="eliminar-detalle-title" className="text-lg font-extrabold text-slate-900">
+                            Eliminar producto
+                        </h2>
+                        <p id="eliminar-detalle-description" className="mt-2 text-sm text-slate-600">
+                            ¿Querés eliminar <span className="font-bold text-slate-800">{detalleAEliminar.producto.nombre}</span> del pedido?
+                        </p>
+                        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                            <button
+                                type="button"
+                                onClick={() => setDetalleAEliminar(null)}
+                                className="min-h-11 w-full rounded-xl border border-slate-200 px-4 font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:w-auto"
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    eliminarProducto(detalleAEliminar);
+                                    setDetalleAEliminar(null);
+                                }}
+                                className="min-h-11 w-full rounded-xl bg-red-600 px-4 font-bold text-white transition-colors hover:bg-red-700 sm:w-auto"
+                            >
+                                Eliminar
+                            </button>
+                        </div>
+                    </section>
+                </div>
+            )}
         </div>
     );
 };

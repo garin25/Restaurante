@@ -144,7 +144,7 @@ const Platos = () => {
         : gruposPorCategoria.filter((grupo) => grupo.key === categoriaSeleccionada);
 
     return (
-        <div className="w-full min-w-0 pb-24 md:pt-6">
+        <div className="w-full min-w-0 pb-24 md:pt-2">
             {mostrarFormularioPlato ? (
                 <section className="mx-auto max-w-3xl">
                     <button
@@ -161,20 +161,20 @@ const Platos = () => {
                 </section>
             ) : (
                 <>
-                    <header className="flex items-start justify-between gap-3 px-1 pb-4 pt-1 sm:px-2">
-                        <div>
+                    <header className="px-1 pb-4 pt-1 sm:px-2">
+                        <div className="flex items-start justify-between gap-3">
                             <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">Nuestro menú</h1>
-                            <p className="mt-1 text-sm text-slate-500">Elegí tus platos para armar el pedido.</p>
+                            {user?.rolPrincipal === 'ROLE_ADMIN' && (
+                                <button
+                                    type="button"
+                                    onClick={abrirFormularioNuevo}
+                                    className="inline-flex min-h-11 shrink-0 items-center rounded-xl bg-blue-600 px-3 text-sm font-bold text-white transition-colors hover:bg-blue-700 sm:px-4"
+                                >
+                                    Nuevo Producto
+                                </button>
+                            )}
                         </div>
-                        {user?.rolPrincipal === 'ROLE_ADMIN' && (
-                            <button
-                                type="button"
-                                onClick={abrirFormularioNuevo}
-                                className="inline-flex min-h-11 shrink-0 items-center rounded-xl bg-blue-600 px-3 text-sm font-bold text-white transition-colors hover:bg-blue-700 sm:px-4"
-                            >
-                                Nuevo Producto
-                            </button>
-                        )}
+                        <p className="mt-1 text-sm text-slate-500">Elegí tus platos para armar el pedido.</p>
                     </header>
 
                     <FilterBar

@@ -257,7 +257,7 @@ const CartaQR = () => {
         <div className="min-h-screen bg-slate-50 pb-28">
             {/* Header */}
             <header className="sticky top-0 z-40 h-[72px] bg-slate-900 px-4 py-4 text-white">
-                <div className="mx-auto flex h-full max-w-2xl items-center justify-between">
+                <div className="mx-auto flex h-full max-w-6xl items-center justify-between">
                     <div>
                         <h1 className="text-lg font-extrabold leading-tight">
                             {carta.nombreRestaurante}
@@ -270,7 +270,7 @@ const CartaQR = () => {
                 </div>
             </header>
 
-            <main className="max-w-2xl mx-auto px-4 pt-4 space-y-6">
+            <main className="mx-auto max-w-6xl space-y-6 px-4 pt-4">
                 {/* Pedidos activos de esta mesa */}
                 {pedidosActivosMesa.length > 0 && (
                     <section className="space-y-2">
@@ -363,34 +363,36 @@ const CartaQR = () => {
                 )}
 
                 {/* Filtro por categoría */}
-                <section className="sticky top-[72px] z-30 -mx-4 flex gap-2 overflow-x-auto border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
-                    <button
-                        type="button"
-                        onClick={() => setCategoriaSeleccionada('TODAS')}
-                        className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${categoriaSeleccionada === 'TODAS'
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-white text-slate-700 border border-slate-200'
-                            }`}
-                    >
-                        Todas
-                    </button>
-                    {carta.categorias.map((cat) => (
+                <section className="sticky top-[72px] z-30 -mx-4 border-b border-slate-200 bg-white/95 py-3 backdrop-blur">
+                    <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4">
                         <button
-                            key={cat.id}
                             type="button"
-                            onClick={() => setCategoriaSeleccionada(cat.id)}
-                            className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${categoriaSeleccionada === cat.id
+                            onClick={() => setCategoriaSeleccionada('TODAS')}
+                            className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${categoriaSeleccionada === 'TODAS'
                                 ? 'bg-slate-900 text-white'
                                 : 'bg-white text-slate-700 border border-slate-200'
                                 }`}
                         >
-                            {cat.nombre}
+                            Todas
                         </button>
-                    ))}
+                        {carta.categorias.map((cat) => (
+                            <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() => setCategoriaSeleccionada(cat.id)}
+                                className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${categoriaSeleccionada === cat.id
+                                    ? 'bg-slate-900 text-white'
+                                    : 'bg-white text-slate-700 border border-slate-200'
+                                    }`}
+                            >
+                                {cat.nombre}
+                            </button>
+                        ))}
+                    </div>
                 </section>
 
                 {/* Lista de productos */}
-                <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+                <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
                     {productosFiltrados.map((producto) => (
                         <div
                             key={producto.id}
