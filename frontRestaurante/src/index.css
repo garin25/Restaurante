@@ -1,8 +1,8 @@
 @import "tailwindcss";
-/* Esto bloquea el scroll horizontal a nivel de toda la página */
+/* Recorta el desbordamiento horizontal sin crear otro contenedor de scroll */
 html, body, #root {
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
   margin: 0;
   padding: 0;
 }

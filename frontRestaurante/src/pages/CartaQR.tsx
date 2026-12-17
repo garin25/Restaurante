@@ -256,8 +256,8 @@ const CartaQR = () => {
     return (
         <div className="min-h-screen bg-slate-50 pb-28">
             {/* Header */}
-            <header className="bg-slate-900 text-white px-4 py-4">
-                <div className="max-w-2xl mx-auto flex items-center justify-between">
+            <header className="sticky top-0 z-40 h-[72px] bg-slate-900 px-4 py-4 text-white">
+                <div className="mx-auto flex h-full max-w-2xl items-center justify-between">
                     <div>
                         <h1 className="text-lg font-extrabold leading-tight">
                             {carta.nombreRestaurante}
@@ -363,7 +363,7 @@ const CartaQR = () => {
                 )}
 
                 {/* Filtro por categoría */}
-                <section className="sticky top-0 z-30 -mx-4 flex gap-2 overflow-x-auto border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
+                <section className="sticky top-[72px] z-30 -mx-4 flex gap-2 overflow-x-auto border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
                     <button
                         type="button"
                         onClick={() => setCategoriaSeleccionada('TODAS')}

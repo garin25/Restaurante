@@ -46,24 +46,24 @@ interface Props {
 }
 const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
     const { user } = useAuth();
-     const navigate = useNavigate();
+    const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [mostrarCuenta, setMostrarCuenta] = useState(false);
     /*const clase = pedido.estado === "PENDIENTE" ?  "bg-red-100" : pedido.estado === "EN_COCINA" ? "bg-yellow-100" : pedido.estado === "LISTO" ? "bg-green-100" : "bg-gray-100";*/
-    
-    const cocinarPedido = async ()=>{
+
+    const cocinarPedido = async () => {
         console.log("Cocinando Pedido......")
-         const response = await api.post(`/api/cocinero/cocinar/${pedido.id}`);
+        const response = await api.post(`/api/cocinero/cocinar/${pedido.id}`);
         return response.data;
     }
 
-     const entregarPedido = async ()=>{
+    const entregarPedido = async () => {
         console.log("Entregando Pedido......");
-         const response = await api.post(`/api/camarero/entregar/${pedido.id}`);
+        const response = await api.post(`/api/camarero/entregar/${pedido.id}`);
         return response.data;
     }
 
-       const mutationCocinarPedido = useMutation({
+    const mutationCocinarPedido = useMutation({
         mutationFn: cocinarPedido,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['pedidos', user?.restauranteId] });
@@ -73,7 +73,7 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
         }
     });
 
-     const mutationEntregarPedido = useMutation({
+    const mutationEntregarPedido = useMutation({
         mutationFn: entregarPedido,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['pedidos', user?.restauranteId] });
@@ -96,10 +96,10 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
             toast.error(extraerMensajeError(error, 'No se pudo actualizar la demora'));
         },
     });
-    
+
     const handleEditarPedido = (idPedido: number) => {
-    navigate(`/pedido/${idPedido}`); 
-};
+        navigate(`/pedido/${idPedido}`);
+    };
     const estilosPorEstado: Record<string, string> = {
         PENDIENTE: "bg-red-500 text-white",     // ¡ALERTA! Pedido nuevo que nadie está haciendo
         EN_COCINA: "bg-blue-500 text-white",    // EN PROCESO: Todo bajo control
@@ -139,22 +139,22 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
 
     return (
         <div className={`flex flex-col bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden transition-all hover:shadow-md`}>
-            
+
             {/* 3. APLICAMOS EL COLOR DINÁMICO AQUÍ */}
-            <div className={`${colorCabecera} flex min-h-14 items-center justify-between gap-2 px-3 py-2 transition-colors duration-300 sm:px-5`}>
+            <div className={`${colorCabecera} flex min-h-14 flex-wrap items-center justify-between gap-2 px-3 py-2 transition-colors duration-300 sm:px-5`}>
                 <div className="flex min-w-0 items-center gap-2">
                     <span className="whitespace-nowrap text-base font-black tracking-wide sm:text-lg">
-                        PEDIDO #{pedido.id}
+                        #{pedido.id}
                     </span>
                     {pedido.numeroMesa != null && (
-                        <span className="whitespace-nowrap rounded-full border border-white/80 bg-white px-2 py-1 text-[10px] font-extrabold tracking-wide text-slate-900 shadow-sm sm:px-2.5 sm:text-xs">
+                        <span className="shrink-0 whitespace-nowrap rounded-full border border-white/80 bg-white px-2 py-1 text-[10px] font-extrabold tracking-wide text-slate-900 shadow-sm sm:px-2.5 sm:text-xs">
                             Mesa #{pedido.numeroMesa}
                         </span>
                     )}
                 </div>
                 <span
                     role={pidioCuenta ? 'status' : undefined}
-                    className="max-w-[48%] shrink-0 whitespace-nowrap rounded-full bg-white/25 px-2.5 py-1 text-[10px] font-bold shadow-sm sm:px-3 sm:text-xs"
+                    className="shrink-0 whitespace-nowrap rounded-full bg-white/25 px-2.5 py-1 text-[10px] font-bold shadow-sm sm:px-3 sm:text-xs"
                 >
                     {pidioCuenta ? '💳 Pidió cuenta' : estadoFormateado}
                 </span>
@@ -172,7 +172,7 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                             imagenUrl={detalle.producto?.imagenUrl}
                             nombre={detalle.producto?.nombre ?? 'Producto'}
                         />
-                        
+
                         <div className="flex-1 flex justify-between items-center">
                             <div className="flex items-center gap-3">
                                 {/* LA CANTIDAD */}
@@ -196,11 +196,10 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                             <button
                                 type="button"
                                 onClick={() => setMostrarCuenta(true)}
-                                className={`h-11 flex-1 whitespace-nowrap rounded-xl px-3 text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-1.5 ${
-                                    pidioCuenta
+                                className={`h-11 flex-1 whitespace-nowrap rounded-xl px-3 text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-1.5 ${pidioCuenta
                                         ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
                                         : 'bg-slate-900 text-white hover:bg-slate-800'
-                                }`}
+                                    }`}
                             >
                                 <ReceiptText className="h-4 w-4 shrink-0" />
                                 {pidioCuenta ? 'Cobrar Cuenta' : 'Ver Cuenta'}
@@ -216,9 +215,8 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                             </button>
                         )}
                         <button
-                            className={`h-11 whitespace-nowrap rounded-xl bg-blue-500 text-sm font-bold text-white shadow-sm transition-transform flex items-center justify-center gap-1.5 active:scale-95 hover:bg-blue-600 ${
-                                pedido.estado === 'EN_COCINA' ? 'w-full' : 'shrink-0 px-3.5'
-                            }`}
+                            className={`h-11 whitespace-nowrap rounded-xl bg-blue-500 text-sm font-bold text-white shadow-sm transition-transform flex items-center justify-center gap-1.5 active:scale-95 hover:bg-blue-600 ${pedido.estado === 'EN_COCINA' ? 'w-full' : 'shrink-0 px-3.5'
+                                }`}
                             onClick={() => handleEditarPedido(pedido.id)}
                         >
                             Editar

@@ -233,7 +233,7 @@ const Pedidos = () => {
 
             <nav
                 aria-label="Filtrar comandas por estado"
-                className="sticky top-14 z-30 -mx-6 mb-6 flex flex-nowrap justify-between gap-1.5 border-b border-slate-200 bg-slate-50 px-3 py-2.5 sm:-mx-7 sm:px-7 md:-mx-14 md:top-0 md:px-14"
+                className="sticky top-14 z-30 -mx-6 mb-6 flex items-center gap-2 overflow-x-auto border-b border-slate-200 bg-slate-50 px-3 py-2.5 sm:-mx-7 sm:px-7 md:-mx-14 md:top-0 md:px-14"
             >
                 {filtros.map((filtro) => (
                     <button

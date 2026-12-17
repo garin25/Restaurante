@@ -74,8 +74,8 @@ const MainLayout = () => {
   };
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-slate-50 md:flex-row">
-      <header className="relative z-40 flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm md:hidden">
+    <div className="flex h-screen flex-col overflow-x-clip bg-slate-50 md:flex-row">
+      <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm md:hidden">
         <div className="min-w-0">
           <p className="truncate text-base font-extrabold text-slate-900">{tituloRestaurante}</p>
         </div>
