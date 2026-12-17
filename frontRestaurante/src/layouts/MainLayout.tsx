@@ -157,9 +157,9 @@ const MainLayout = () => {
         )}
       </header>
 
-      <main className="-mt-14 min-h-0 min-w-0 flex-1 overflow-y-auto p-3 pt-0 md:mt-0 md:p-8">
+      <main className="-mt-14 min-h-0 min-w-0 flex-1 overflow-y-auto p-3 pt-0 md:mt-0 md:px-8 md:pb-8 md:pt-0">
         {user?.rolPrincipal === 'ROLE_ADMIN' && miRestaurante?.codigoInvitacion && (
-          <header className="mb-5 hidden flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 md:flex">
+          <header className="mb-5 hidden flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 pt-5 md:flex">
             <span className="text-sm font-semibold text-slate-600">
               {miRestaurante.nombre}
             </span>

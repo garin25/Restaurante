@@ -223,7 +223,7 @@ const Pedidos = () => {
     }, [queryClient, user?.restauranteId, baseUrl]);
 
     return (
-        <div className="flex min-h-full flex-col px-3 pb-3 sm:px-4 sm:pb-4 md:-mt-8 md:p-6 md:pt-14">
+        <div className="flex min-h-full flex-col px-3 pb-3 pt-4 sm:px-4 sm:pb-4 md:px-0 md:pb-6 md:pt-6">
             <header className="mb-4">
                 <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">
                     Panel de Comandas
@@ -233,7 +233,7 @@ const Pedidos = () => {
 
             <nav
                 aria-label="Filtrar comandas por estado"
-                className="sticky top-14 z-30 -mx-6 mb-6 flex items-center gap-2 overflow-x-auto border-b border-slate-200 bg-slate-50 px-3 py-2.5 sm:-mx-7 sm:px-7 md:-mx-14 md:top-0 md:px-14"
+                className="sticky top-14 z-30 -mx-6 mb-6 flex items-center gap-2 overflow-x-auto border-b border-slate-200 bg-slate-50 px-3 py-2.5 sm:-mx-7 sm:px-7 md:-mx-8 md:top-0 md:px-8"
             >
                 {filtros.map((filtro) => (
                     <button
@@ -241,7 +241,7 @@ const Pedidos = () => {
                         type="button"
                         aria-pressed={filtroActivo === filtro.id}
                         onClick={() => setFiltroActivo(filtro.id)}
-                        className={`inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-3 text-sm font-semibold transition-colors ${
                             filtroActivo === filtro.id
                                 ? 'bg-slate-900 text-white shadow-sm'
                                 : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
