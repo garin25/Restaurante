@@ -7,6 +7,7 @@ import type { SendPedido } from '../interfaces/send.pedido.interface';
 import type { Producto } from '../interfaces/producto.interface';
 import { EVENTO_EDITAR_PRODUCTO, EVENTO_ELIMINAR_PRODUCTO } from '../components/PlatoCard';
 import CategoriaPlatos from '../components/CategoriaPlatos';
+import FilterBar from '../components/FilterBar';
 import FormPlato from '../components/FormPlato';
 import { useAuth } from '../context/AuthContext';
 import { agruparProductosPorCategoria } from '../utils/productosPorCategoria';
@@ -176,38 +177,19 @@ const Platos = () => {
                         )}
                     </header>
 
-                    <nav
-                        aria-label="Filtrar por categoría"
-                        className="sticky top-14 z-20 -mx-3 mb-5 flex gap-2 overflow-x-auto border-b border-slate-200 bg-slate-50 px-3 py-2.5 md:-mx-8 md:top-0 md:px-8"
-                    >
-                        <button
-                            type="button"
-                            onClick={() => setCategoriaSeleccionada('TODAS')}
-                            aria-pressed={categoriaSeleccionada === 'TODAS'}
-                            className={`shrink-0 rounded-full px-4 py-3 text-sm font-semibold transition-colors ${
-                                categoriaSeleccionada === 'TODAS'
-                                    ? 'bg-slate-900 text-white'
-                                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                            }`}
-                        >
-                            Todas
-                        </button>
-                        {gruposPorCategoria.map((grupo) => (
-                            <button
-                                key={grupo.key}
-                                type="button"
-                                onClick={() => setCategoriaSeleccionada(grupo.key)}
-                                aria-pressed={categoriaSeleccionada === grupo.key}
-                                className={`shrink-0 rounded-full px-4 py-3 text-sm font-semibold transition-colors ${
-                                    categoriaSeleccionada === grupo.key
-                                        ? 'bg-slate-900 text-white'
-                                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                                }`}
-                            >
-                                {grupo.titulo}
-                            </button>
-                        ))}
-                    </nav>
+                    <FilterBar
+                        ariaLabel="Filtrar por categoría"
+                        options={[
+                            { id: 'TODAS', label: 'Todas' },
+                            ...gruposPorCategoria.map((grupo) => ({
+                                id: grupo.key,
+                                label: grupo.titulo,
+                            })),
+                        ]}
+                        selected={categoriaSeleccionada}
+                        onSelect={setCategoriaSeleccionada}
+                        className="-mx-3 mb-5 px-3 md:-mx-8 md:px-8"
+                    />
 
                     {isLoading && (
                         <section aria-label="Cargando menú" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">

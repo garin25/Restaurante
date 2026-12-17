@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useInView } from 'react-intersection-observer'; // <-- EL SENSOR
 import type { Pedido, SolicitudCuentaEfectivo } from '../interfaces/pedido.interface';
+import FilterBar, { type FilterBarOption } from '../components/FilterBar';
 import PedidoCard from '../components/PedidoCard';
 import PedidoCardSkeleton from '../components/PedidoCardSkeleton';
 import { useAuth } from '../context/AuthContext';
@@ -84,11 +85,11 @@ const Pedidos = () => {
                 (pedido) => pedido.estado === 'LISTO' || pedido.estado === 'ENTREGADO'
             ),
     };
-    const filtros: { id: FiltroPedidos; etiqueta: string }[] = [
-            { id: 'TODOS', etiqueta: 'Todos' },
-            { id: 'PENDIENTES', etiqueta: 'Pendientes' },
-            { id: 'CUENTA', etiqueta: 'Cuenta' },
-            { id: 'LISTOS', etiqueta: 'Listos' },
+    const filtros: FilterBarOption<FiltroPedidos>[] = [
+            { id: 'TODOS', label: 'Todos' },
+            { id: 'PENDIENTES', label: 'Pendientes' },
+            { id: 'CUENTA', label: 'Cuenta' },
+            { id: 'LISTOS', label: 'Listos' },
     ];
 
     useEffect(() => {
@@ -231,35 +232,16 @@ const Pedidos = () => {
                 <p className="mt-1 text-sm text-slate-500">Seguimiento de pedidos en tiempo real.</p>
             </header>
 
-            <nav
-                aria-label="Filtrar comandas por estado"
-                className="sticky top-14 z-30 -mx-6 mb-6 flex items-center gap-2 overflow-x-auto border-b border-slate-200 bg-slate-50 px-3 py-2.5 sm:-mx-7 sm:px-7 md:-mx-8 md:top-0 md:px-8"
-            >
-                {filtros.map((filtro) => (
-                    <button
-                        key={filtro.id}
-                        type="button"
-                        aria-pressed={filtroActivo === filtro.id}
-                        onClick={() => setFiltroActivo(filtro.id)}
-                        className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-3 text-sm font-semibold transition-colors ${
-                            filtroActivo === filtro.id
-                                ? 'bg-slate-900 text-white shadow-sm'
-                                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                        }`}
-                    >
-                        {filtro.etiqueta}
-                        <span
-                            className={`rounded-full px-1 py-0.5 text-[10px] leading-none font-bold ${
-                                filtroActivo === filtro.id
-                                    ? 'bg-white/20 text-white'
-                                    : 'bg-slate-100 text-slate-600'
-                            }`}
-                        >
-                            {pedidosPorFiltro[filtro.id].length}
-                        </span>
-                    </button>
-                ))}
-            </nav>
+            <FilterBar
+                ariaLabel="Filtrar comandas por estado"
+                options={filtros.map((filtro) => ({
+                    ...filtro,
+                    count: pedidosPorFiltro[filtro.id].length,
+                }))}
+                selected={filtroActivo}
+                onSelect={setFiltroActivo}
+                className="-mx-6 mb-6 px-3 sm:-mx-7 sm:px-7 md:-mx-8 md:px-8"
+            />
 
             {isLoading && (
                 <div
