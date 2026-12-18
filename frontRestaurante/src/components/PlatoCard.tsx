@@ -3,16 +3,16 @@ import type { Producto } from "../interfaces/producto.interface"
 import { useAuth } from "../context/AuthContext"
 import { optimizarImagenCloudinary } from "../utils/cloudinaryImage"
 
-export const EVENTO_EDITAR_PRODUCTO = 'restaurante:editar-producto';
-export const EVENTO_ELIMINAR_PRODUCTO = 'restaurante:eliminar-producto';
 
 interface Props {
     plato: Producto;
     cantidad: number;
     onCantidadChange: (cantidad: number) => void;
+    onEditar?: (producto: Producto) => void;
+    onEliminar?: (producto: Producto) => void;
 }
 
-const PlatoCard = ({ plato, cantidad, onCantidadChange }: Props) => {
+const PlatoCard = ({ plato, cantidad, onCantidadChange, onEditar, onEliminar }: Props) => {
     const { user } = useAuth();
     const esAdmin = user?.rolPrincipal === 'ROLE_ADMIN';
 
@@ -45,26 +45,30 @@ const PlatoCard = ({ plato, cantidad, onCantidadChange }: Props) => {
                     {plato.descripcion}
                 </p>
 
-                {esAdmin && (
+                {esAdmin && (onEditar || onEliminar) && (
                     <div className="mb-2 flex gap-2 sm:mb-3">
-                        <button
-                            type="button"
-                            aria-label={`Editar ${plato.nombre}`}
-                            onClick={() => window.dispatchEvent(new CustomEvent(EVENTO_EDITAR_PRODUCTO, { detail: plato }))}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
-                        >
-                            <Pencil className="h-3.5 w-3.5" />
-                            Editar
-                        </button>
-                        <button
-                            type="button"
-                            aria-label={`Eliminar ${plato.nombre}`}
-                            onClick={() => window.dispatchEvent(new CustomEvent(EVENTO_ELIMINAR_PRODUCTO, { detail: plato }))}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
-                        >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Eliminar
-                        </button>
+                        {onEditar && (
+                            <button
+                                type="button"
+                                aria-label={`Editar ${plato.nombre}`}
+                                onClick={() => onEditar(plato)}
+                                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                            >
+                                <Pencil className="h-3.5 w-3.5" />
+                                Editar
+                            </button>
+                        )}
+                        {onEliminar && (
+                            <button
+                                type="button"
+                                aria-label={`Eliminar ${plato.nombre}`}
+                                onClick={() => onEliminar(plato)}
+                                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                            >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Eliminar
+                            </button>
+                        )}
                     </div>
                 )}
 

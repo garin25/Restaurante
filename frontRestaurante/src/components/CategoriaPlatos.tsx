@@ -6,6 +6,8 @@ interface CategoriaPlatosProps {
     productos: Producto[];
     cantidadDe: (idProducto: number) => number;
     actualizarCantidad: (idProducto: number, cantidad: number) => void;
+    onEditar : (producto: Producto) => void;
+    onEliminar: (producto: Producto) => void;
 }
 
 const CategoriaPlatos = ({
@@ -13,6 +15,8 @@ const CategoriaPlatos = ({
     productos,
     cantidadDe,
     actualizarCantidad,
+    onEditar,
+    onEliminar
 }: CategoriaPlatosProps) => {
     if (productos.length === 0) return null;
 
@@ -26,6 +30,8 @@ const CategoriaPlatos = ({
                         plato={producto}
                         cantidad={cantidadDe(producto.id)}
                         onCantidadChange={(cantidad) => actualizarCantidad(producto.id, cantidad)}
+                        onEditar={() => onEditar(producto)}
+                        onEliminar={() => onEliminar(producto)}
                     />
                 ))}
             </div>

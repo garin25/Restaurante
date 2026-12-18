@@ -1,11 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import { api } from '../api/axiosConfig';
 import { useSearchParams } from 'react-router-dom';
 import type { SendPedido } from '../interfaces/send.pedido.interface';
 import type { Producto } from '../interfaces/producto.interface';
-import { EVENTO_EDITAR_PRODUCTO, EVENTO_ELIMINAR_PRODUCTO } from '../components/PlatoCard';
 import CategoriaPlatos from '../components/CategoriaPlatos';
 import FilterBar from '../components/FilterBar';
 import FormPlato from '../components/FormPlato';
@@ -66,25 +65,12 @@ const Platos = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
-    useEffect(() => {
-        const handleEditar = (event: Event) => {
-            const producto = (event as CustomEvent<Producto>).detail;
-            setProductoAEditar(producto);
-            setMostrarFormularioPlato(true);
-            document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' });
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        };
-        const handleEliminar = (event: Event) => {
-            setProductoAEliminar((event as CustomEvent<Producto>).detail);
-        };
-
-        window.addEventListener(EVENTO_EDITAR_PRODUCTO, handleEditar);
-        window.addEventListener(EVENTO_ELIMINAR_PRODUCTO, handleEliminar);
-        return () => {
-            window.removeEventListener(EVENTO_EDITAR_PRODUCTO, handleEditar);
-            window.removeEventListener(EVENTO_ELIMINAR_PRODUCTO, handleEliminar);
-        };
-    }, []);
+    const abrirFormularioEditar = (producto: Producto) => {
+        setProductoAEditar(producto);
+        setMostrarFormularioPlato(true);
+        document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
 
     const mutationConfirmarPedido = useMutation({
         mutationFn: async () => {
@@ -101,7 +87,7 @@ const Platos = () => {
             toast.success('¡Pedido enviado con éxito!');
         },
         onError: (error: unknown) => {
-            console.error('Error al confirmar:', error);
+            console.error('Error al confirmafr:', error);
             toast.error(extraerMensajeError(error, 'No se pudo confirmar el pedido'));
         },
     });
@@ -211,6 +197,8 @@ const Platos = () => {
                                 productos={grupo.productos}
                                 cantidadDe={cantidadDe}
                                 actualizarCantidad={actualizarCantidad}
+                                onEditar={abrirFormularioEditar}
+                                onEliminar={setProductoAEliminar}
                             />
                         ))}
                     </div>
