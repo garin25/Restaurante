@@ -17,36 +17,8 @@ import toast from 'react-hot-toast';
 import { api } from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
 import { extraerMensajeError } from '../utils/errorMessage';
-
-interface VentaDiaria {
-  fecha: string;
-  total: number;
-  cantidadPedidos: number;
-}
-
-interface ProductoMasVendido {
-  nombreProducto: string;
-  cantidadVendida: number;
-}
-
-interface MetricasRestaurante {
-  totalVendidoHoy: number;
-  cantidadPedidosHoy: number;
-  ventasUltimos7Dias: VentaDiaria[];
-  topProductos: ProductoMasVendido[];
-}
-
-interface Ingrediente {
-  id: number;
-  nombre: string;
-  tipo: string;
-  stockActual: number;
-  stockMinimo: number;
-}
-
-interface RecursosResponse {
-  ingredientes: Ingrediente[];
-}
+import type { Ingrediente } from '../interfaces/ingrediente.interface';
+import { consultaIngredientes, consultaMetricasAdmin } from '../api/consultas';
 
 const formatoMoneda = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -72,23 +44,10 @@ export const DashboardAdmin = () => {
   const restauranteId = user?.restauranteId;
   const esAdmin = user?.rolPrincipal === 'ROLE_ADMIN';
 
-  const metricasQuery = useQuery<MetricasRestaurante>({
-    queryKey: ['metricas-admin', restauranteId],
-    enabled: esAdmin && !!restauranteId,
-    queryFn: async () => {
-      const response = await api.get('/api/rest/admin/metricas');
-      return response.data;
-    },
-  });
 
-  const ingredientesQuery = useQuery<Ingrediente[]>({
-    queryKey: ['ingredientes', restauranteId],
-    enabled: esAdmin && !!restauranteId,
-    queryFn: async () => {
-      const response = await api.get<RecursosResponse>('/api/rest/recursos');
-      return response.data.ingredientes;
-    },
-  });
+  const metricasQuery = useQuery(consultaMetricasAdmin(restauranteId, esAdmin));
+
+  const ingredientesQuery = useQuery(consultaIngredientes(restauranteId, esAdmin));
 
   const reponerMutation = useMutation({
     mutationFn: async ({ id, cantidad }: { id: number; cantidad: number }) => {
@@ -140,11 +99,10 @@ export const DashboardAdmin = () => {
           role="tab"
           aria-selected={seccion === 'metricas'}
           onClick={() => setSeccion('metricas')}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
-            seccion === 'metricas'
-              ? 'border-orange-500 text-orange-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
+          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${seccion === 'metricas'
+            ? 'border-orange-500 text-orange-700'
+            : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
         >
           <BarChart3 className="h-4 w-4" />
           Métricas
@@ -154,11 +112,10 @@ export const DashboardAdmin = () => {
           role="tab"
           aria-selected={seccion === 'stock'}
           onClick={() => setSeccion('stock')}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
-            seccion === 'stock'
-              ? 'border-orange-500 text-orange-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
+          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${seccion === 'stock'
+            ? 'border-orange-500 text-orange-700'
+            : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
         >
           <Package className="h-4 w-4" />
           Control de stock
@@ -317,6 +274,8 @@ export const DashboardAdmin = () => {
                     <tbody className="divide-y divide-slate-100">
                       {ingredientesFiltrados.map((ingrediente) => {
                         const stockBajo = ingrediente.stockActual <= ingrediente.stockMinimo;
+                        const reponiendoEste =
+                          reponerMutation.isPending && reponerMutation.variables?.id === ingrediente.id;
                         return (
                           <tr key={ingrediente.id} className="hover:bg-slate-50/70">
                             <td className="px-5 py-4">
@@ -362,11 +321,11 @@ export const DashboardAdmin = () => {
                                 />
                                 <button
                                   type="submit"
-                                  disabled={reponerMutation.isPending}
+                                  disabled={reponiendoEste}
                                   className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-orange-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
                                 >
                                   <Plus className="h-4 w-4" />
-                                  {reponerMutation.isPending ? 'Reponiendo...' : 'Reponer'}
+                                  {reponiendoEste ? 'Reponiendo...' : 'Reponer'}
                                 </button>
                               </form>
                             </td>
@@ -381,6 +340,7 @@ export const DashboardAdmin = () => {
           )}
         </section>
       )}
+
     </div>
   );
 };

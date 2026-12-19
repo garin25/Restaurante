@@ -1,17 +1,15 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { api } from '../api/axiosConfig';
 import FilterBar, { type FilterBarOption } from '../components/FilterBar';
 import PlatoCard from '../components/PlatoCard';
-import type { DetallePedido } from '../interfaces/detallePedido.interface';
-import type { Pedido } from '../interfaces/pedido.interface';
-import type { Producto } from '../interfaces/producto.interface';
+import type { DetalleEditarPayload, DetallePedido } from '../interfaces/detallePedido.interface';
 import { useAuth } from '../context/AuthContext';
 import { extraerMensajeError } from '../utils/errorMessage';
 import { agruparProductosPorCategoria } from '../utils/productosPorCategoria';
+import { consultaPedidoPorId, consultaPlatos, editarPedidoRequest } from '../api/consultas';
 
 type CambioCantidad =
     | React.ChangeEvent<HTMLInputElement>
@@ -35,27 +33,15 @@ export const EditarPedido = () => {
         data: productos,
         isLoading: isLoadingProductos,
         isError: isErrorProductos,
-    } = useQuery<Producto[]>({
-        queryKey: ['platos', user?.restauranteId],
-        enabled: !!user?.restauranteId,
-        queryFn: async () => {
-            const response = await api.get<Producto[]>('/api/rest/platos');
-            return response.data;
-        },
-    });
+    } = useQuery(consultaPlatos(user?.restauranteId ?? null));
 
     const {
         data: pedidoOriginal,
         isLoading,
         isError,
-    } = useQuery<Pedido>({
-        queryKey: ['pedido', user?.restauranteId, id],
-        enabled: !!user?.restauranteId && !!id,
-        queryFn: async () => {
-            const response = await api.get<Pedido>(`/api/rest/pedido/${pedidoId}`);
-            return response.data;
-        },
-    });
+    } = useQuery(consultaPedidoPorId(user?.restauranteId ?? null, id));
+
+
 
     const detallesBorrador = borradorLocal?.pedidoId === pedidoId
         ? borradorLocal.detalles
@@ -75,35 +61,33 @@ export const EditarPedido = () => {
         }));
     };
 
-    const guardarCambios = async () => {
-        const detallesFormateados = detallesBorrador.map((detalle) => {
-            const esNuevo = detalle.id > 1000000;
-            return {
-                id: esNuevo ? null : detalle.id,
-                idProducto: detalle.producto.id,
-                cantidad: detalle.cantidad,
-            };
-        });
-
-        try {
-            await api.put(`/api/camarero/editar/pedido/${pedidoId}`, {
-                detalles: detallesFormateados,
-            });
+    const guardarCambiosMutation = useMutation({
+        mutationFn: (detalles: DetalleEditarPayload[]) =>
+            editarPedidoRequest(pedidoId, detalles),
+        onSuccess: async () => {
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: ['pedido', user?.restauranteId, id] }),
                 queryClient.invalidateQueries({ queryKey: ['pedidos', user?.restauranteId] }),
             ]);
-            toast.success('Pedido editado con éxito', {
-                duration: 4000,
-                icon: '✅',
-            });
-        } catch (error: unknown) {
+            toast.success('Pedido editado con éxito', { duration: 4000, icon: '✅' });
+        },
+        onError: (error: unknown) => {
             toast.error(extraerMensajeError(error, 'Error al editar el pedido'), {
                 duration: 4000,
                 icon: '❌',
             });
-        }
+        },
+    });
+
+    const guardarCambios = () => {
+        const detallesFormateados = detallesBorrador.map((detalle) => ({
+            id: detalle.id < 0 ? null : detalle.id,
+            idProducto: detalle.producto.id,
+            cantidad: detalle.cantidad,
+        }));
+        guardarCambiosMutation.mutate(detallesFormateados);
     };
+
 
     const handleChangeCantidad = (cambio: CambioCantidad, detalleObjetivo: DetallePedido) => {
         const nuevaCantidad = 'action' in cambio
@@ -141,7 +125,7 @@ export const EditarPedido = () => {
         actualizarBorrador((detalles) => [
             ...detalles,
             {
-                id: Date.now() + producto.id,
+                id: -(Date.now() + producto.id),
                 cantidad: 1,
                 subtotal: producto.precio,
                 producto,
@@ -318,10 +302,11 @@ export const EditarPedido = () => {
                 <div className="mt-4 flex justify-end">
                     <button
                         type="button"
-                        onClick={() => void guardarCambios()}
-                        className="min-h-11 w-full rounded-xl bg-blue-600 px-6 py-2.5 font-bold text-white shadow-sm transition-colors hover:bg-blue-700 sm:w-auto"
+                        disabled={guardarCambiosMutation.isPending}
+                        onClick={guardarCambios}
+                        className="min-h-11 w-full rounded-xl bg-blue-600 px-6 py-2.5 font-bold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300 sm:w-auto"
                     >
-                        Guardar Cambios
+                        {guardarCambiosMutation.isPending ? 'Guardando...' : 'Guardar Cambios'}
                     </button>
                 </div>
             </section>

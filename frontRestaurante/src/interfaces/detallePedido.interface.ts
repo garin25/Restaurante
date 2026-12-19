@@ -20,9 +20,16 @@
 
 import type { Producto } from "./producto.interface";
 
+
 export interface DetallePedido {
     id: number;
     cantidad: number;
     subtotal: number;
-    producto: Producto; // ID del producto asociado a este detalle
+    producto: Producto;
+}
+
+export interface DetalleEditarPayload {
+    id: number | null;
+    idProducto: number;
+    cantidad: number;
 }

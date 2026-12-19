@@ -7,18 +7,8 @@ import FormIngrediente from "../components/FormIngrediente";
 import FormPlato from "../components/FormPlato";
 import GestorCategorias from "../components/GestorCategorias";
 import { extraerMensajeError } from "../utils/errorMessage";
+import { type Ingrediente, type RecursosResponse } from "../interfaces/ingrediente.interface";
 
-interface Ingrediente {
-    id: number;
-    nombre: string;
-    tipo: string;
-    stockActual: number;
-    stockMinimo: number;
-}
-
-interface RecursosResponse {
-    ingredientes: Ingrediente[];
-}
 
 const Recursos = () => {
     const { user } = useAuth();
@@ -89,41 +79,46 @@ const Recursos = () => {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {ingredientesQuery.data.ingredientes.map((ingrediente) => (
-                                    <tr key={ingrediente.id}>
-                                        <td className="px-4 py-3 font-semibold text-slate-800">{ingrediente.nombre}</td>
-                                        <td className="px-4 py-3 text-slate-700">{ingrediente.stockActual}</td>
-                                        <td className="px-4 py-3 text-slate-600">{ingrediente.tipo}</td>
-                                        <td className="px-4 py-3">
-                                            <form
-                                                className="flex items-center gap-2"
-                                                onSubmit={(event) => reponerStock(event, ingrediente)}
-                                            >
-                                                <input
-                                                    type="number"
-                                                    min="1"
-                                                    step="1"
-                                                    aria-label={`Cantidad a reponer de ${ingrediente.nombre}`}
-                                                    value={cantidades[ingrediente.id] ?? "1"}
-                                                    onChange={(event) =>
-                                                        setCantidades((actuales) => ({
-                                                            ...actuales,
-                                                            [ingrediente.id]: event.target.value,
-                                                        }))
-                                                    }
-                                                    className="w-20 rounded-lg border border-slate-200 px-2.5 py-2 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
-                                                />
-                                                <button
-                                                    type="submit"
-                                                    disabled={reponerMutation.isPending}
-                                                    className="rounded-lg bg-orange-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                {ingredientesQuery.data.ingredientes.map((ingrediente) => {
+                                    const reponiendoEste =
+                                        reponerMutation.isPending && reponerMutation.variables?.id === ingrediente.id;
+
+                                    return (
+                                        <tr key={ingrediente.id}>
+                                            <td className="px-4 py-3 font-semibold text-slate-800">{ingrediente.nombre}</td>
+                                            <td className="px-4 py-3 text-slate-700">{ingrediente.stockActual}</td>
+                                            <td className="px-4 py-3 text-slate-600">{ingrediente.tipo}</td>
+                                            <td className="px-4 py-3">
+                                                <form
+                                                    className="flex items-center gap-2"
+                                                    onSubmit={(event) => reponerStock(event, ingrediente)}
                                                 >
-                                                    {reponerMutation.isPending ? "Reponiendo..." : "Reponer"}
-                                                </button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                ))}
+                                                    <input
+                                                        type="number"
+                                                        min="1"
+                                                        step="1"
+                                                        aria-label={`Cantidad a reponer de ${ingrediente.nombre}`}
+                                                        value={cantidades[ingrediente.id] ?? "1"}
+                                                        onChange={(event) =>
+                                                            setCantidades((actuales) => ({
+                                                                ...actuales,
+                                                                [ingrediente.id]: event.target.value,
+                                                            }))
+                                                        }
+                                                        className="w-20 rounded-lg border border-slate-200 px-2.5 py-2 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+                                                    />
+                                                    <button
+                                                        type="submit"
+                                                        disabled={reponiendoEste}
+                                                        className="rounded-lg bg-orange-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                                    >
+                                                        {reponiendoEste ? "Reponiendo..." : "Reponer"}
+                                                    </button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>

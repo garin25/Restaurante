@@ -6,21 +6,10 @@ import SockJS from 'sockjs-client';
 import toast from 'react-hot-toast';
 import { Minus, Plus, ShoppingBag, UtensilsCrossed, X } from 'lucide-react';
 import { api } from '../api/axiosConfig';
-import type { Categoria, Producto } from '../interfaces/producto.interface';
+import type {Producto } from '../interfaces/producto.interface';
 import type { Pedido } from '../interfaces/pedido.interface';
 import { extraerMensajeError } from '../utils/errorMessage';
-
-interface CartaPublicaResponse {
-    nombreRestaurante: string;
-    categorias: Categoria[];
-    productos: Producto[];
-}
-
-interface ItemCarrito {
-    producto: Producto;
-    cantidad: number;
-    observaciones: string;
-}
+import type { CartaPublicaResponse, ItemCarrito } from '../interfaces/carta.interface';
 
 function obtenerOSesionMesaId(storageKey: string): string {
     const existente = sessionStorage.getItem(storageKey);
