@@ -189,7 +189,7 @@ const Platos = () => {
                         </p>
                     )}
 
-                    <div className="space-y-8">
+                    <div className={`space-y-8 ${!isLoading ? 'animate-fade-in' : ''}`}>
                         {gruposFiltrados.map((grupo) => (
                             <CategoriaPlatos
                                 key={grupo.key}

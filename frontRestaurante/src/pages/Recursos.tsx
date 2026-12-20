@@ -7,6 +7,7 @@ import FormIngrediente from "../components/FormIngrediente";
 import FormPlato from "../components/FormPlato";
 import GestorCategorias from "../components/GestorCategorias";
 import { extraerMensajeError } from "../utils/errorMessage";
+import { obtenerTipoIngredienteUI } from "../utils/tipoIngredienteUI";
 import { type Ingrediente, type RecursosResponse } from "../interfaces/ingrediente.interface";
 
 
@@ -80,6 +81,8 @@ const Recursos = () => {
                             </thead>
                             <tbody className="divide-y divide-slate-100">
                                 {ingredientesQuery.data.ingredientes.map((ingrediente) => {
+                                    const estiloTipo = obtenerTipoIngredienteUI(ingrediente.tipo);
+                                    const IconoTipo = estiloTipo.icon;
                                     const reponiendoEste =
                                         reponerMutation.isPending && reponerMutation.variables?.id === ingrediente.id;
 
@@ -87,7 +90,12 @@ const Recursos = () => {
                                         <tr key={ingrediente.id}>
                                             <td className="px-4 py-3 font-semibold text-slate-800">{ingrediente.nombre}</td>
                                             <td className="px-4 py-3 text-slate-700">{ingrediente.stockActual}</td>
-                                            <td className="px-4 py-3 text-slate-600">{ingrediente.tipo}</td>
+                                            <td className="px-4 py-3">
+                                                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${estiloTipo.badgeClass}`}>
+                                                    <IconoTipo className="h-3.5 w-3.5" />
+                                                    {ingrediente.tipo}
+                                                </span>
+                                            </td>
                                             <td className="px-4 py-3">
                                                 <form
                                                     className="flex items-center gap-2"

@@ -17,6 +17,7 @@ import toast from 'react-hot-toast';
 import { api } from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
 import { extraerMensajeError } from '../utils/errorMessage';
+import { obtenerTipoIngredienteUI } from '../utils/tipoIngredienteUI';
 import type { Ingrediente } from '../interfaces/ingrediente.interface';
 import { consultaIngredientes, consultaMetricasAdmin } from '../api/consultas';
 
@@ -274,13 +275,15 @@ export const DashboardAdmin = () => {
                     <tbody className="divide-y divide-slate-100">
                       {ingredientesFiltrados.map((ingrediente) => {
                         const stockBajo = ingrediente.stockActual <= ingrediente.stockMinimo;
+                        const estiloTipo = obtenerTipoIngredienteUI(ingrediente.tipo);
+                        const IconoTipo = estiloTipo.icon;
                         const reponiendoEste =
                           reponerMutation.isPending && reponerMutation.variables?.id === ingrediente.id;
                         return (
                           <tr key={ingrediente.id} className="hover:bg-slate-50/70">
                             <td className="px-5 py-4">
                               <div className="flex items-center gap-3">
-                                <span className="rounded-lg bg-slate-100 p-2 text-slate-600"><Package className="h-4 w-4" /></span>
+                                <span className={`rounded-lg p-2 ${estiloTipo.iconClass}`}><IconoTipo className="h-4 w-4" /></span>
                                 <span className="font-semibold text-slate-900">{ingrediente.nombre}</span>
                               </div>
                             </td>
@@ -298,7 +301,7 @@ export const DashboardAdmin = () => {
                               </div>
                             </td>
                             <td className="px-5 py-4">
-                              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+                              <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${estiloTipo.badgeClass}`}>
                                 {ingrediente.tipo}
                               </span>
                               <p className="mt-1 text-xs text-slate-500">Mínimo: {formatoNumero.format(ingrediente.stockMinimo)}</p>
