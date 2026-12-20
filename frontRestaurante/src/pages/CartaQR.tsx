@@ -248,7 +248,7 @@ const CartaQR = () => {
             <header className="sticky top-0 z-40 h-[72px] bg-slate-900 px-4 py-4 text-white">
                 <div className="mx-auto flex h-full max-w-6xl items-center justify-between">
                     <div>
-                        <h1 className="text-lg font-extrabold leading-tight">
+                        <h1 className="text-lg font-extrabold leading-tight md:font-semibold">
                             {carta.nombreRestaurante}
                         </h1>
                         <p className="text-xs text-slate-300">Carta Digital</p>
@@ -263,7 +263,7 @@ const CartaQR = () => {
                 {/* Pedidos activos de esta mesa */}
                 {pedidosActivosMesa.length > 0 && (
                     <section className="space-y-2">
-                        <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wider">
+                        <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wider md:font-semibold">
                             Tus Pedidos en esta Mesa
                         </h2>
                         <div className="space-y-2">
@@ -388,21 +388,23 @@ const CartaQR = () => {
                             className="flex flex-row overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:flex-col"
                         >
                             {producto.imagenUrl ? (
-                                <img
-                                    src={producto.imagenUrl}
-                                    alt={producto.nombre}
-                                    className="order-2 h-24 w-24 shrink-0 object-cover sm:order-1 sm:h-40 sm:w-full"
-                                    loading="lazy"
-                                />
+                                <div className="order-2 self-stretch w-28 shrink-0 sm:order-1 sm:h-40 sm:w-full">
+                                    <img
+                                        src={producto.imagenUrl}
+                                        alt={producto.nombre}
+                                        className="h-full w-full object-cover"
+                                        loading="lazy"
+                                    />
+                                </div>
                             ) : (
-                                <div className="order-2 flex h-24 w-24 shrink-0 items-center justify-center bg-slate-100 text-slate-400 sm:order-1 sm:h-40 sm:w-full">
+                                <div className="order-2 self-stretch flex w-28 shrink-0 items-center justify-center bg-slate-100 text-slate-400 sm:order-1 sm:h-40 sm:w-full">
                                     <UtensilsCrossed className="h-8 w-8 sm:h-10 sm:w-10" />
                                 </div>
                             )}
 
                             <div className="order-1 flex min-w-0 flex-1 flex-col p-3 sm:order-2 sm:p-4">
                                 <div className="mb-1 flex items-start justify-between gap-2">
-                                    <h3 className="line-clamp-2 font-bold leading-tight text-slate-800">
+                                    <h3 className="line-clamp-2 font-bold leading-tight text-slate-800 md:font-semibold">
                                         {producto.nombre}
                                     </h3>
                                     <span className="whitespace-nowrap text-sm font-extrabold text-orange-600 sm:text-base">
@@ -486,7 +488,7 @@ const CartaQR = () => {
                         className="drawer-slide-up flex max-h-[88vh] w-full max-w-lg flex-col rounded-t-3xl bg-white p-5 sm:rounded-3xl"
                     >
                         <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-                            <h2 id="carta-pedido-title" className="text-lg font-bold text-slate-900">
+                            <h2 id="carta-pedido-title" className="text-lg font-bold text-slate-900 md:font-semibold">
                                 Tu Pedido · Mesa #{numeroMesa}
                             </h2>
                             <button

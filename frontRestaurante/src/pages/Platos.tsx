@@ -149,7 +149,7 @@ const Platos = () => {
                 <>
                     <header className="px-1 pb-4 pt-1 sm:px-2">
                         <div className="flex items-start justify-between gap-3">
-                            <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">Nuestro menú</h1>
+                            <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl md:font-semibold">Nuestro menú</h1>
                             {user?.rolPrincipal === 'ROLE_ADMIN' && (
                                 <button
                                     type="button"

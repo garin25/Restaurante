@@ -55,10 +55,10 @@ const Recursos = () => {
 
     return (
         <div className="space-y-6">
-            <h1 className="mb-6 text-center text-3xl font-bold">Recursos</h1>
+            <h1 className="mb-6 text-center text-3xl font-bold md:font-semibold">Recursos</h1>
             <GestorCategorias />
             <section className="mx-auto max-w-5xl rounded-xl bg-white p-5 shadow-md">
-                <h2 className="mb-4 text-2xl font-bold text-slate-800">Stock de ingredientes</h2>
+                <h2 className="mb-4 text-2xl font-bold text-slate-800 md:font-semibold">Stock de ingredientes</h2>
                 {ingredientesQuery.isLoading ? (
                     <p className="py-4 text-sm text-slate-500">Cargando ingredientes...</p>
                 ) : ingredientesQuery.isError || !ingredientesQuery.data ? (

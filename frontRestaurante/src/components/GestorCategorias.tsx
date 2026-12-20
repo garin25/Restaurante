@@ -113,7 +113,7 @@ const GestorCategorias = () => {
     return (
         <div className="max-w-3xl mx-auto p-6 bg-white rounded-xl shadow-md mb-8">
             <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-bold text-slate-800">
+                <h2 className="text-2xl font-bold text-slate-800 md:font-semibold">
                     {editando ? `Editar Categoría: ${editando.nombre}` : 'Gestión de Categorías'}
                 </h2>
                 {editando && (

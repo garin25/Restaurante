@@ -19,24 +19,26 @@ const PlatoCard = ({ plato, cantidad, onCantidadChange, onEditar, onEliminar }: 
     return (
         <article className="flex w-full flex-row overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-shadow hover:shadow-md sm:flex-col">
             {plato.imagenUrl ? (
-                <img
-                    className="order-2 h-24 w-24 shrink-0 object-cover sm:order-1 sm:h-48 sm:w-full"
-                    src={optimizarImagenCloudinary(plato.imagenUrl)}
-                    alt={plato.nombre}
-                    loading="lazy"
-                />
+                <div className="order-2 self-stretch w-28 shrink-0 sm:order-1 sm:h-48 sm:w-full">
+                    <img
+                        className="h-full w-full object-cover"
+                        src={optimizarImagenCloudinary(plato.imagenUrl)}
+                        alt={plato.nombre}
+                        loading="lazy"
+                    />
+                </div>
             ) : (
-                <div className="order-2 flex h-24 w-24 shrink-0 items-center justify-center bg-slate-100 text-slate-400 sm:order-1 sm:h-48 sm:w-full">
+                <div className="order-2 self-stretch flex w-28 shrink-0 items-center justify-center bg-slate-100 text-slate-400 sm:order-1 sm:h-48 sm:w-full">
                     <UtensilsCrossed className="h-8 w-8" />
                 </div>
             )}
 
             <div className="order-1 flex min-w-0 flex-1 flex-col p-3 sm:order-2 sm:p-5">
                 <div className="mb-1 flex items-start justify-between gap-2 sm:mb-2">
-                    <h2 className="line-clamp-2 text-base font-bold leading-tight text-slate-800 sm:text-lg">
+                    <h2 className="line-clamp-2 text-base font-bold leading-tight text-slate-800 sm:text-lg md:font-semibold">
                         {plato.nombre}
                     </h2>
-                    <span className="whitespace-nowrap text-base font-extrabold text-blue-600 sm:text-lg">
+                    <span className="whitespace-nowrap text-sm font-extrabold text-orange-600 sm:text-base">
                         ${plato.precio}
                     </span>
                 </div>

@@ -175,13 +175,13 @@ export const EditarPedido = () => {
                 >
                     ← Volver
                 </Link>
-                <h1 className="min-w-0 text-xl font-extrabold text-slate-800 sm:text-2xl">
+                <h1 className="min-w-0 text-xl font-extrabold text-slate-800 sm:text-2xl md:font-semibold">
                     Editar pedido <span className="text-blue-600">#{id}</span>
                 </h1>
             </header>
 
             <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5">
-                <h2 className="mb-3 text-lg font-bold text-slate-900">Productos del pedido</h2>
+                <h2 className="mb-3 text-lg font-bold text-slate-900 md:font-semibold">Productos del pedido</h2>
 
                 {detallesBorrador.length === 0 ? (
                     <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
@@ -312,7 +312,7 @@ export const EditarPedido = () => {
             </section>
 
             <section className="space-y-4">
-                <h2 className="text-lg font-bold text-slate-900 sm:text-xl">Agregar productos</h2>
+                <h2 className="text-lg font-bold text-slate-900 sm:text-xl md:font-semibold">Agregar productos</h2>
                 {isLoadingProductos ? (
                     <p className="text-sm text-slate-500">Cargando productos...</p>
                 ) : isErrorProductos ? (

@@ -89,7 +89,7 @@ export const DashboardAdmin = () => {
     <div className="mx-auto max-w-7xl space-y-6">
       <header className="flex flex-col gap-1">
         <p className="text-sm font-semibold uppercase tracking-[0.18em] text-orange-600">Administración</p>
-        <h1 className="text-3xl font-bold text-slate-900">Panel del restaurante</h1>
+        <h1 className="text-3xl font-bold text-slate-900 md:font-semibold">Panel del restaurante</h1>
         <p className="text-slate-500">Revisá el rendimiento y mantené el inventario al día.</p>
       </header>
 
@@ -162,7 +162,7 @@ export const DashboardAdmin = () => {
               <div className="grid gap-6 xl:grid-cols-2">
                 <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
                   <div className="mb-5">
-                    <h2 className="text-lg font-bold text-slate-900">Ventas de los últimos 7 días</h2>
+                    <h2 className="text-lg font-bold text-slate-900 md:font-semibold">Ventas de los últimos 7 días</h2>
                     <p className="text-sm text-slate-500">Evolución diaria de las ventas</p>
                   </div>
                   {(metricas?.ventasUltimos7Dias.length ?? 0) > 0 ? (
@@ -202,7 +202,7 @@ export const DashboardAdmin = () => {
 
                 <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
                   <div className="mb-5">
-                    <h2 className="text-lg font-bold text-slate-900">Top 5 productos más vendidos</h2>
+                    <h2 className="text-lg font-bold text-slate-900 md:font-semibold">Top 5 productos más vendidos</h2>
                     <p className="text-sm text-slate-500">Unidades vendidas históricamente</p>
                   </div>
                   {(metricas?.topProductos.length ?? 0) > 0 ? (
@@ -232,7 +232,7 @@ export const DashboardAdmin = () => {
         <section role="tabpanel" aria-label="Control de stock" className="space-y-5">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <h2 className="text-xl font-bold text-slate-900">Inventario de ingredientes</h2>
+              <h2 className="text-xl font-bold text-slate-900 md:font-semibold">Inventario de ingredientes</h2>
               <p className="mt-1 text-sm text-slate-500">Los ingredientes bajo el mínimo configurado necesitan reposición.</p>
             </div>
             <label className="relative block w-full sm:max-w-xs">

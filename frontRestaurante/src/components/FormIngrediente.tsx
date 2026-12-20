@@ -66,7 +66,7 @@ const FormIngrediente = () => {
 
     return (
         <div className="max-w-3xl mx-auto p-6 bg-white rounded-xl shadow-md">
-            <h1 className="text-3xl font-bold mb-6 text-slate-800">Crear Nuevo Ingrediente</h1>
+            <h1 className="text-3xl font-bold mb-6 text-slate-800 md:font-semibold">Crear Nuevo Ingrediente</h1>
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
 

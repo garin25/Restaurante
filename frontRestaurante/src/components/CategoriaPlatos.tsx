@@ -22,7 +22,7 @@ const CategoriaPlatos = ({
 
     return (
         <section aria-label={titulo}>
-            <h2 className="mb-3 text-lg font-bold text-slate-800">{titulo}</h2>
+            <h2 className="mb-3 text-lg font-bold text-slate-800 md:font-semibold">{titulo}</h2>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {productos.map((producto) => (
                     <PlatoCard

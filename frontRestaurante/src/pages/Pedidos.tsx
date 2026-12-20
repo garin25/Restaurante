@@ -226,7 +226,7 @@ const Pedidos = () => {
     return (
         <div className="flex min-h-full flex-col px-3 pb-3 pt-4 sm:px-4 sm:pb-4 md:px-0 md:pb-6 md:pt-2">
             <header className="mb-4">
-                <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">
+                <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl md:font-semibold">
                     Panel de Comandas
                 </h1>
                 <p className="mt-1 text-sm text-slate-500">Seguimiento de pedidos en tiempo real.</p>

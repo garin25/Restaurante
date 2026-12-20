@@ -157,7 +157,7 @@ const MainLayout = () => {
         )}
       </header>
 
-      <main className="-mt-14 min-h-0 min-w-0 flex-1 overflow-y-auto p-3 pt-0 md:mt-0 md:px-8 md:pb-8 md:pt-0">
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 pt-0 md:mt-0 md:px-8 md:pb-8 md:pt-0">
         {user?.rolPrincipal === 'ROLE_ADMIN' && miRestaurante?.codigoInvitacion && (
           <header className="mb-5 hidden flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 pt-2 md:flex">
             <span className="text-sm font-semibold text-slate-600">
@@ -180,13 +180,13 @@ const MainLayout = () => {
           </header>
         )}
 
-        <div className="pt-14 md:pt-0">
+        <div className="pt-5 md:pt-0">
           <Outlet />
         </div>
       </main>
 
       <aside className="hidden shrink-0 border-r border-slate-800 bg-slate-900 p-5 text-slate-300 shadow-2xl md:order-first md:block md:w-64 md:shadow-none">
-        <h2 className="hidden md:block text-2xl font-bold mb-8 text-white">
+        <h2 className="hidden md:block text-2xl font-bold md:font-semibold mb-8 text-white">
           Mi Restaurante
         </h2>
 

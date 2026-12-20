@@ -152,7 +152,7 @@ const FormPlato = ({ productoAEditar, onCancelEdit }: FormPlatoProps) => {
     return (
         <div className="max-w-3xl mx-auto mb-8 rounded-xl bg-white p-4 shadow-md sm:p-6">
             <div className="mb-4">
-                <h1 className="text-2xl font-bold text-slate-800 sm:text-3xl">
+                <h1 className="text-2xl font-bold text-slate-800 sm:text-3xl md:font-semibold">
                     {productoAEditar ? `Editar Plato: ${productoAEditar.nombre}` : 'Crear Nuevo Plato'}
                 </h1>
                 <p className="mt-1 text-sm text-slate-500">Recordá crear los ingredientes necesarios antes de crear un producto.</p>

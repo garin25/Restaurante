@@ -21,7 +21,7 @@ const FilterBar = <Value extends string | number>({
 }: FilterBarProps<Value>) => (
     <nav
         aria-label={ariaLabel}
-        className={`sticky top-14 z-20 flex items-center gap-2 overflow-x-auto border-b border-slate-200 bg-slate-50 py-2.5 md:top-0 ${className}`}
+        className={`sticky top-0 z-20 flex items-center gap-2 overflow-x-auto border-b border-slate-200 bg-slate-50 py-2.5 md:top-0 ${className}`}
     >
         {options.map((option) => (
             <button

@@ -1,4 +1,8 @@
 @import "tailwindcss";
+body {
+  @apply antialiased;
+}
+
 /* Recorta el desbordamiento horizontal sin crear otro contenedor de scroll */
 html, body, #root {
   max-width: 100%;
