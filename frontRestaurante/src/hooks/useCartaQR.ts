@@ -20,6 +20,16 @@ interface UseCartaQROptions {
     cerrarCarrito: () => void;
 }
 
+export const useCartaPublica = (restauranteId: string | undefined) => {
+    const cartaQuery = useQuery(consultaCartaPublica(restauranteId));
+
+    return {
+        carta: cartaQuery.data,
+        isLoading: cartaQuery.isLoading,
+        isError: cartaQuery.isError,
+    };
+};
+
 export const useCartaQR = ({
     restauranteId,
     numeroMesa,
@@ -31,7 +41,7 @@ export const useCartaQR = ({
     const queryClient = useQueryClient();
     const pedidosQueryKey = ['pedidos-mesa', restauranteId, sesionMesaId];
 
-    const cartaQuery = useQuery(consultaCartaPublica(restauranteId));
+    const cartaPublica = useCartaPublica(restauranteId);
     const pedidosQuery = useQuery(consultaPedidosMesa(restauranteId, sesionMesaId));
 
     usePedidosRealtime(restauranteId, sesionMesaId);
@@ -91,9 +101,7 @@ export const useCartaQR = ({
     const totalCuenta = itemsCuenta.reduce((total, item) => total + item.subtotal, 0);
 
     return {
-        carta: cartaQuery.data,
-        isLoading: cartaQuery.isLoading,
-        isError: cartaQuery.isError,
+        ...cartaPublica,
         pedidosActivosMesa,
         itemsCuenta,
         totalCuenta,

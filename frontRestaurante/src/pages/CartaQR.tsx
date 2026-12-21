@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Minus, Plus, ShoppingBag, UtensilsCrossed, X } from 'lucide-react';
 import { useCarrito } from '../hooks/useCarrito';
-import { useCartaQR } from '../hooks/useCartaQR';
+import { useCartaPublica, useCartaQR } from '../hooks/useCartaQR';
+import type { CartaPublicaResponse } from '../interfaces/carta.interface';
+import type { Producto } from '../interfaces/producto.interface';
 
 function obtenerOSesionMesaId(storageKey: string): string {
     const existente = sessionStorage.getItem(storageKey);
@@ -24,8 +26,185 @@ const ESTADOS_COMENSAL: Record<string, { label: string; clase: string }> = {
     ENTREGADO: { label: 'Entregado', clase: 'bg-green-100 text-green-800' },
 };
 
-const CartaQR = () => {
+interface CatalogoCartaProps {
+    carta: CartaPublicaResponse;
+    modoSoloLectura: boolean;
+    cantidadDe?: (productoId: number) => number;
+    agregarAlCarrito?: (producto: Producto) => void;
+    quitarDelCarrito?: (productoId: number) => void;
+}
+
+const CatalogoCarta = ({
+    carta,
+    modoSoloLectura,
+    cantidadDe,
+    agregarAlCarrito,
+    quitarDelCarrito,
+}: CatalogoCartaProps) => {
+    const [categoriaSeleccionada, setCategoriaSeleccionada] = useState<number | 'TODAS'>('TODAS');
+    const productosFiltrados = categoriaSeleccionada === 'TODAS'
+        ? carta.productos
+        : carta.productos.filter((producto) => producto.categoria?.id === categoriaSeleccionada);
+
+    return (
+        <>
+            <section className="sticky top-[72px] z-30 -mx-4 border-b border-slate-200 bg-white/95 py-3 backdrop-blur">
+                <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4">
+                    <button
+                        type="button"
+                        onClick={() => setCategoriaSeleccionada('TODAS')}
+                        className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${categoriaSeleccionada === 'TODAS'
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-white text-slate-700 border border-slate-200'
+                            }`}
+                    >
+                        Todas
+                    </button>
+                    {carta.categorias.map((categoria) => (
+                        <button
+                            key={categoria.id}
+                            type="button"
+                            onClick={() => setCategoriaSeleccionada(categoria.id)}
+                            className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${categoriaSeleccionada === categoria.id
+                                ? 'bg-slate-900 text-white'
+                                : 'bg-white text-slate-700 border border-slate-200'
+                                }`}
+                        >
+                            {categoria.nombre}
+                        </button>
+                    ))}
+                </div>
+            </section>
+
+            <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+                {productosFiltrados.map((producto) => {
+                    const cantidad = cantidadDe?.(producto.id) ?? 0;
+                    return (
+                        <div
+                            key={producto.id}
+                            className="flex flex-row overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:flex-col"
+                        >
+                            {producto.imagenUrl ? (
+                                <div className="order-2 self-stretch w-28 shrink-0 sm:order-1 sm:h-48 sm:w-full">
+                                    <img
+                                        src={producto.imagenUrl}
+                                        alt={producto.nombre}
+                                        className="h-full w-full object-cover"
+                                        loading="lazy"
+                                    />
+                                </div>
+                            ) : (
+                                <div className="order-2 self-stretch flex w-28 shrink-0 items-center justify-center bg-slate-100 text-slate-400 sm:order-1 sm:h-48 sm:w-full">
+                                    <UtensilsCrossed className="h-8 w-8 sm:h-10 sm:w-10" />
+                                </div>
+                            )}
+
+                            <div className="order-1 flex min-w-0 flex-1 flex-col p-3 sm:order-2 sm:p-4">
+                                <div className="mb-1 flex items-start justify-between gap-2">
+                                    <h3 className="line-clamp-2 font-bold leading-tight text-slate-800 md:font-semibold">
+                                        {producto.nombre}
+                                    </h3>
+                                    <span className="whitespace-nowrap text-sm font-extrabold text-orange-600 sm:text-base">
+                                        ${producto.precio}
+                                    </span>
+                                </div>
+                                <p className="mb-2 line-clamp-2 flex-1 text-xs text-slate-500 sm:mb-4">
+                                    {producto.descripcion}
+                                </p>
+                                {!modoSoloLectura && (
+                                    cantidad > 0 ? (
+                                        <div className="mt-auto flex items-center justify-end gap-3">
+                                            <button
+                                                type="button"
+                                                aria-label={`Quitar una unidad de ${producto.nombre}`}
+                                                onClick={() => quitarDelCarrito?.(producto.id)}
+                                                className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-slate-700 transition-colors hover:bg-slate-100"
+                                            >
+                                                <Minus className="h-4 w-4" />
+                                            </button>
+                                            <span aria-live="polite" className="min-w-5 text-center font-bold text-slate-800">
+                                                {cantidad}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                aria-label={`Agregar una unidad de ${producto.nombre}`}
+                                                onClick={() => agregarAlCarrito?.(producto)}
+                                                className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-900 text-white transition-colors hover:bg-slate-800"
+                                            >
+                                                <Plus className="h-4 w-4" />
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={() => agregarAlCarrito?.(producto)}
+                                            className="mt-auto min-h-10 w-full rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-slate-800 active:scale-[0.98] sm:mt-0"
+                                        >
+                                            + Agregar
+                                        </button>
+                                    )
+                                )}
+                            </div>
+                        </div>
+                    );
+                })}
+            </section>
+        </>
+    );
+};
+
+const CartaQRSoloLectura = ({ restauranteId }: { restauranteId: string | undefined }) => {
+    const { carta, isLoading, isError } = useCartaPublica(restauranteId);
+
+    if (isLoading) {
+        return (
+            <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+                <p className="text-slate-600 font-semibold">Cargando carta...</p>
+            </div>
+        );
+    }
+
+    if (isError || !carta) {
+        return (
+            <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 text-center">
+                <p className="text-red-600 font-semibold">
+                    No pudimos cargar la carta de este restaurante.
+                </p>
+            </div>
+        );
+    }
+
+    return (
+        <div className="min-h-screen bg-slate-50">
+            <header className="sticky top-0 z-40 h-[72px] bg-slate-900 px-4 py-4 text-white">
+                <div className="mx-auto flex h-full max-w-6xl items-center">
+                    <div>
+                        <h1 className="text-lg font-extrabold leading-tight md:font-semibold">
+                            {carta.nombreRestaurante}
+                        </h1>
+                        <p className="text-xs text-slate-300">Carta Digital</p>
+                    </div>
+                </div>
+            </header>
+
+            <main className="mx-auto max-w-6xl space-y-6 px-4 pt-4">
+                <p className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-900">
+                    Consultá nuestra carta y llamá al camarero para hacer tu pedido.
+                </p>
+                <CatalogoCarta carta={carta} modoSoloLectura />
+            </main>
+        </div>
+    );
+};
+
+const CartaQR = ({ modoSoloLectura = false }: { modoSoloLectura?: boolean }) => {
     const { restauranteId } = useParams();
+    return modoSoloLectura
+        ? <CartaQRSoloLectura restauranteId={restauranteId} />
+        : <CartaQRInteractiva restauranteId={restauranteId} />;
+};
+
+const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefined }) => {
     const [searchParams] = useSearchParams();
 
     const mesaParam = Number(searchParams.get('mesa'));
@@ -35,7 +214,6 @@ const CartaQR = () => {
         obtenerOSesionMesaId(`carta_qr_sesion_${restauranteId ?? '0'}_mesa_${numeroMesa}`)
     );
 
-    const [categoriaSeleccionada, setCategoriaSeleccionada] = useState<number | 'TODAS'>('TODAS');
     const [mostrarCarrito, setMostrarCarrito] = useState(false);
     const {
         carrito,
@@ -67,12 +245,6 @@ const CartaQR = () => {
         limpiarCarrito,
         cerrarCarrito: () => setMostrarCarrito(false),
     });
-
-    const productosFiltrados = !carta?.productos
-        ? []
-        : categoriaSeleccionada === 'TODAS'
-            ? carta.productos
-            : carta.productos.filter((p) => p.categoria?.id === categoriaSeleccionada);
 
     if (isLoading) {
         return (
@@ -201,104 +373,13 @@ const CartaQR = () => {
                     </section>
                 )}
 
-                {/* Filtro por categoría */}
-                <section className="sticky top-[72px] z-30 -mx-4 border-b border-slate-200 bg-white/95 py-3 backdrop-blur">
-                    <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4">
-                        <button
-                            type="button"
-                            onClick={() => setCategoriaSeleccionada('TODAS')}
-                            className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${categoriaSeleccionada === 'TODAS'
-                                ? 'bg-slate-900 text-white'
-                                : 'bg-white text-slate-700 border border-slate-200'
-                                }`}
-                        >
-                            Todas
-                        </button>
-                        {carta.categorias.map((cat) => (
-                            <button
-                                key={cat.id}
-                                type="button"
-                                onClick={() => setCategoriaSeleccionada(cat.id)}
-                                className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${categoriaSeleccionada === cat.id
-                                    ? 'bg-slate-900 text-white'
-                                    : 'bg-white text-slate-700 border border-slate-200'
-                                    }`}
-                            >
-                                {cat.nombre}
-                            </button>
-                        ))}
-                    </div>
-                </section>
-
-                {/* Lista de productos */}
-                <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-                    {productosFiltrados.map((producto) => (
-                        <div
-                            key={producto.id}
-                            className="flex flex-row overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:flex-col"
-                        >
-                            {producto.imagenUrl ? (
-                                <div className="order-2 self-stretch w-28 shrink-0 sm:order-1 sm:h-48 sm:w-full">
-                                    <img
-                                        src={producto.imagenUrl}
-                                        alt={producto.nombre}
-                                        className="h-full w-full object-cover"
-                                        loading="lazy"
-                                    />
-                                </div>
-                            ) : (
-                                <div className="order-2 self-stretch flex w-28 shrink-0 items-center justify-center bg-slate-100 text-slate-400 sm:order-1 sm:h-48 sm:w-full">
-                                    <UtensilsCrossed className="h-8 w-8 sm:h-10 sm:w-10" />
-                                </div>
-                            )}
-
-                            <div className="order-1 flex min-w-0 flex-1 flex-col p-3 sm:order-2 sm:p-4">
-                                <div className="mb-1 flex items-start justify-between gap-2">
-                                    <h3 className="line-clamp-2 font-bold leading-tight text-slate-800 md:font-semibold">
-                                        {producto.nombre}
-                                    </h3>
-                                    <span className="whitespace-nowrap text-sm font-extrabold text-orange-600 sm:text-base">
-                                        ${producto.precio}
-                                    </span>
-                                </div>
-                                <p className="mb-2 line-clamp-2 flex-1 text-xs text-slate-500 sm:mb-4">
-                                    {producto.descripcion}
-                                </p>
-                                {cantidadDe(producto.id) > 0 ? (
-                                    <div className="mt-auto flex items-center justify-end gap-3">
-                                        <button
-                                            type="button"
-                                            aria-label={`Quitar una unidad de ${producto.nombre}`}
-                                            onClick={() => quitarDelCarrito(producto.id)}
-                                            className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-slate-700 transition-colors hover:bg-slate-100"
-                                        >
-                                            <Minus className="h-4 w-4" />
-                                        </button>
-                                        <span aria-live="polite" className="min-w-5 text-center font-bold text-slate-800">
-                                            {cantidadDe(producto.id)}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            aria-label={`Agregar una unidad de ${producto.nombre}`}
-                                            onClick={() => agregarAlCarrito(producto)}
-                                            className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-900 text-white transition-colors hover:bg-slate-800"
-                                        >
-                                            <Plus className="h-4 w-4" />
-                                        </button>
-                                    </div>
-                                ) : (
-                                    <button
-                                        type="button"
-                                        onClick={() => agregarAlCarrito(producto)}
-                                        className="mt-auto min-h-10 w-full rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-slate-800 active:scale-[0.98] sm:mt-0"
-                                    >
-                                        + Agregar
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    ))}
-                </section>
+                <CatalogoCarta
+                    carta={carta}
+                    modoSoloLectura={false}
+                    cantidadDe={cantidadDe}
+                    agregarAlCarrito={agregarAlCarrito}
+                    quitarDelCarrito={quitarDelCarrito}
+                />
             </main>
 
             {/* Barra inferior fija del carrito */}

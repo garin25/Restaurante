@@ -29,6 +29,10 @@ export const router = createBrowserRouter([
     element: <Register />,
   },
   {
+    path: '/carta/:restauranteId/solo-lectura',
+    element: <CartaQR modoSoloLectura />,
+  },
+  {
     path: '/carta/:restauranteId',
     element: <CartaQR />,
   },

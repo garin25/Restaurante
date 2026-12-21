@@ -117,15 +117,22 @@ const Login = () => {
                 </section>
 
                 <section className="mt-5">
-                    <Link
-                        to="/carta/1?mesa=1"
-                        className="block rounded-lg bg-slate-800 px-4 py-3 text-center text-sm font-bold text-white transition-colors hover:bg-slate-700"
-                    >
-                        Ver Carta Digital (Vista Cliente - Mesa 1)
-                    </Link>
+                    <div className="grid grid-cols-2 gap-2">
+                        <Link
+                            to="/carta/1?mesa=1"
+                            className="rounded-lg bg-slate-800 px-3 py-3 text-center text-sm font-bold text-white transition-colors hover:bg-slate-700"
+                        >
+                            Carta Interactiva
+                        </Link>
+                        <Link
+                            to="/carta/1/solo-lectura"
+                            className="rounded-lg border border-slate-300 px-3 py-3 text-center text-sm font-bold text-slate-700 transition-colors hover:border-slate-500 hover:bg-slate-100"
+                        >
+                            Carta Solo Lectura
+                        </Link>
+                    </div>
                     <p className="mt-2 text-center text-xs text-slate-500">
-                        Simula el escaneo del QR en mesa. Cambiá el parámetro en la URL (por ejemplo,{' '}
-                        <span className="font-medium text-slate-600">/carta/1?mesa=2</span>) para probar otras mesas.
+                        Probá la carta interactiva para pedir desde la mesa o la versión de solo lectura para consultar el menú.
                     </p>
                 </section>
 
