@@ -5,6 +5,7 @@ import type { Producto } from '../interfaces/producto.interface';
 import type { RecursosResponse } from '../interfaces/ingrediente.interface';
 import type { MetricasRestaurante } from '../interfaces/metricas.interface';
 import type { DetalleEditarPayload } from '../interfaces/detallePedido.interface';
+import type { CartaPublicaResponse } from '../interfaces/carta.interface';
 
 interface PaginaPedidos {
     content: Pedido[];
@@ -23,6 +24,59 @@ export const consultaPlatos = (
             return response.data;
         },
     });
+
+export const consultaCartaPublica = (
+    restauranteId: string | undefined,
+    endpoint = `/api/public/restaurantes/${restauranteId}/carta`
+) =>
+    queryOptions({
+        queryKey: ['carta-publica', restauranteId],
+        enabled: !!restauranteId,
+        queryFn: async () => {
+            const response = await api.get<CartaPublicaResponse>(endpoint);
+            return response.data;
+        },
+    });
+
+export const consultaPedidosMesa = (
+    restauranteId: string | undefined,
+    sesionMesaId: string,
+    endpoint = `/api/public/restaurantes/${restauranteId}/mesas/${encodeURIComponent(sesionMesaId)}/pedidos`
+) =>
+    queryOptions({
+        queryKey: ['pedidos-mesa', restauranteId, sesionMesaId],
+        enabled: !!restauranteId && !!sesionMesaId,
+        queryFn: async () => {
+            const response = await api.get<Pedido[]>(endpoint);
+            return response.data;
+        },
+    });
+
+export const confirmarPedidoPublicoRequest = async (
+    restauranteId: string | undefined,
+    payload: {
+        numeroMesa: number;
+        sesionMesaId: string;
+        items: Array<{
+            productoId: number;
+            cantidad: number;
+            observaciones: string | null;
+        }>;
+    },
+    endpoint = `/api/public/restaurantes/${restauranteId}/pedidos`
+) => {
+    const response = await api.post<Pedido>(endpoint, payload);
+    return response.data;
+};
+
+export const solicitarCuentaMesaRequest = async (
+    restauranteId: string | undefined,
+    sesionMesaId: string,
+    endpoint = `/api/public/restaurantes/${restauranteId}/mesas/${encodeURIComponent(sesionMesaId)}/pedir-cuenta`
+) => {
+    const response = await api.post<Pedido[]>(endpoint);
+    return response.data;
+};
 
 export const consultaPedidos = (restauranteId?: number | null) =>
     infiniteQueryOptions({

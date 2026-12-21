@@ -1,15 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Client } from '@stomp/stompjs';
-import SockJS from 'sockjs-client';
-import toast from 'react-hot-toast';
 import { Minus, Plus, ShoppingBag, UtensilsCrossed, X } from 'lucide-react';
-import { api } from '../api/axiosConfig';
-import type {Producto } from '../interfaces/producto.interface';
-import type { Pedido } from '../interfaces/pedido.interface';
-import { extraerMensajeError } from '../utils/errorMessage';
-import type { CartaPublicaResponse, ItemCarrito } from '../interfaces/carta.interface';
+import { useCarrito } from '../hooks/useCarrito';
+import { useCartaQR } from '../hooks/useCartaQR';
 
 function obtenerOSesionMesaId(storageKey: string): string {
     const existente = sessionStorage.getItem(storageKey);
@@ -34,7 +27,6 @@ const ESTADOS_COMENSAL: Record<string, { label: string; clase: string }> = {
 const CartaQR = () => {
     const { restauranteId } = useParams();
     const [searchParams] = useSearchParams();
-    const queryClient = useQueryClient();
 
     const mesaParam = Number(searchParams.get('mesa'));
     const numeroMesa = Number.isFinite(mesaParam) && mesaParam > 0 ? mesaParam : 1;
@@ -44,185 +36,43 @@ const CartaQR = () => {
     );
 
     const [categoriaSeleccionada, setCategoriaSeleccionada] = useState<number | 'TODAS'>('TODAS');
-    const [carrito, setCarrito] = useState<ItemCarrito[]>([]);
     const [mostrarCarrito, setMostrarCarrito] = useState(false);
-
-    const { data: carta, isLoading, isError } = useQuery<CartaPublicaResponse>({
-        queryKey: ['carta-publica', restauranteId],
-        enabled: !!restauranteId,
-        queryFn: async () => {
-            const res = await api.get(`/api/public/restaurantes/${restauranteId}/carta`);
-            return res.data;
-        },
+    const {
+        carrito,
+        agregarAlCarrito,
+        quitarDelCarrito,
+        actualizarCantidad,
+        actualizarObservaciones,
+        limpiarCarrito,
+        cantidadDe,
+        totalItems,
+        totalPrecio,
+    } = useCarrito();
+    const {
+        carta,
+        isLoading,
+        isError,
+        pedidosActivosMesa,
+        itemsCuenta,
+        totalCuenta,
+        cuentaSolicitada,
+        hayPedidoListo,
+        confirmarPedidoMutation,
+        solicitarCuentaMutation,
+    } = useCartaQR({
+        restauranteId,
+        numeroMesa,
+        sesionMesaId,
+        carrito,
+        limpiarCarrito,
+        cerrarCarrito: () => setMostrarCarrito(false),
     });
-
-    const { data: pedidosMesa = [] } = useQuery<Pedido[]>({
-        queryKey: ['pedidos-mesa', restauranteId, sesionMesaId],
-        enabled: !!restauranteId && !!sesionMesaId,
-        queryFn: async () => {
-            const res = await api.get(
-                `/api/public/restaurantes/${restauranteId}/mesas/${sesionMesaId}/pedidos`
-            );
-            return res.data;
-        },
-    });
-
-    const baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080';
-
-    useEffect(() => {
-        if (!restauranteId || !sesionMesaId) return;
-
-        const queryKey = ['pedidos-mesa', restauranteId, sesionMesaId];
-        const stompClient = new Client({
-            webSocketFactory: () => new SockJS(`${baseUrl}/ws-restaurante`),
-            onConnect: () => {
-                stompClient.subscribe(`/topic/restaurante/${restauranteId}/pedidos`, (mensaje) => {
-                    const pedidoActualizado: Pedido = JSON.parse(mensaje.body);
-                    if (pedidoActualizado.sesionMesaId !== sesionMesaId) {
-                        return;
-                    }
-
-                    const pedidoAnterior = queryClient.getQueryData<Pedido[]>(queryKey)
-                        ?.find((pedido) => pedido.id === pedidoActualizado.id);
-                    queryClient.setQueryData<Pedido[]>(queryKey, (prev = []) => {
-                        const existe = prev.some((p) => p.id === pedidoActualizado.id);
-                        if (existe) {
-                            return prev.map((p) => (p.id === pedidoActualizado.id ? pedidoActualizado : p));
-                        }
-                        return [pedidoActualizado, ...prev];
-                    });
-
-                    if (
-                        pedidoAnterior
-                        && pedidoAnterior.minutosDemoraEstimada !== pedidoActualizado.minutosDemoraEstimada
-                    ) {
-                        toast(`Pedido #${pedidoActualizado.id}: demora estimada ~${pedidoActualizado.minutosDemoraEstimada ?? 15} min`, {
-                            icon: '⏱',
-                        });
-                    } else {
-                        const infoEstado = ESTADOS_COMENSAL[pedidoActualizado.estado];
-                        toast(`Pedido #${pedidoActualizado.id}: ${infoEstado?.label ?? pedidoActualizado.estado}`, {
-                            icon: '🔔',
-                        });
-                    }
-                });
-            },
-        });
-
-        stompClient.activate();
-        return () => {
-            if (stompClient.active) stompClient.deactivate();
-        };
-    }, [restauranteId, sesionMesaId, baseUrl, queryClient]);
-
-    const confirmarPedidoMutation = useMutation({
-        mutationFn: async () => {
-            const payload = {
-                numeroMesa,
-                sesionMesaId,
-                items: carrito.map((item) => ({
-                    productoId: item.producto.id,
-                    cantidad: item.cantidad,
-                    observaciones: item.observaciones.trim() || null,
-                })),
-            };
-            const res = await api.post(`/api/public/restaurantes/${restauranteId}/pedidos`, payload);
-            return res.data as Pedido;
-        },
-        onSuccess: (nuevoPedido) => {
-            setCarrito([]);
-            setMostrarCarrito(false);
-            queryClient.setQueryData<Pedido[]>(
-                ['pedidos-mesa', restauranteId, sesionMesaId],
-                (prev = []) => (prev.some((p) => p.id === nuevoPedido.id) ? prev : [nuevoPedido, ...prev])
-            );
-            toast.success(`¡Pedido #${nuevoPedido.id} enviado a la cocina!`);
-        },
-        onError: (err: unknown) => {
-            toast.error(extraerMensajeError(err, 'No se pudo enviar el pedido'));
-        },
-    });
-
-    const solicitarCuentaMutation = useMutation({
-        mutationFn: async () => {
-            const res = await api.post(
-                `/api/public/restaurantes/${restauranteId}/mesas/${encodeURIComponent(sesionMesaId)}/pedir-cuenta`
-            );
-            return res.data as Pedido[];
-        },
-        onSuccess: (pedidosActualizados) => {
-            queryClient.setQueryData<Pedido[]>(
-                ['pedidos-mesa', restauranteId, sesionMesaId],
-                pedidosActualizados
-            );
-            toast.success('El camarero ya fue avisado. Gracias.');
-        },
-        onError: (err: unknown) => {
-            toast.error(extraerMensajeError(err, 'No se pudo avisar al camarero'));
-        },
-    });
-
-    const agregarAlCarrito = (producto: Producto) => {
-        setCarrito((prev) => {
-            const existente = prev.find((item) => item.producto.id === producto.id);
-            if (existente) {
-                return prev.map((item) =>
-                    item.producto.id === producto.id
-                        ? { ...item, cantidad: item.cantidad + 1 }
-                        : item
-                );
-            }
-            return [...prev, { producto, cantidad: 1, observaciones: '' }];
-        });
-        toast.success(`${producto.nombre} agregado`, { duration: 1500 });
-    };
-
-    const actualizarCantidad = (productoId: number, delta: number) => {
-        setCarrito((prev) =>
-            prev
-                .map((item) =>
-                    item.producto.id === productoId
-                        ? { ...item, cantidad: item.cantidad + delta }
-                        : item
-                )
-                .filter((item) => item.cantidad > 0)
-        );
-    };
-
-    const actualizarObservaciones = (productoId: number, observaciones: string) => {
-        setCarrito((prev) =>
-            prev.map((item) =>
-                item.producto.id === productoId ? { ...item, observaciones } : item
-            )
-        );
-    };
 
     const productosFiltrados = !carta?.productos
         ? []
         : categoriaSeleccionada === 'TODAS'
             ? carta.productos
             : carta.productos.filter((p) => p.categoria?.id === categoriaSeleccionada);
-
-    const totalItems = carrito.reduce((acc, item) => acc + item.cantidad, 0);
-    const totalPrecio = carrito.reduce(
-        (acc, item) => acc + item.cantidad * item.producto.precio,
-        0
-    );
-    const pedidosActivosMesa = pedidosMesa.filter((pedido) => pedido.estado !== 'CANCELADO');
-    const itemsCuenta = pedidosActivosMesa.flatMap((pedido) =>
-        pedido.detalles.map((detalle) => ({
-            ...detalle,
-            pedidoId: pedido.id,
-            subtotal: Number.isFinite(detalle.subtotal)
-                ? detalle.subtotal
-                : detalle.producto.precio * detalle.cantidad,
-        }))
-    );
-    const totalCuenta = itemsCuenta.reduce((total, item) => total + item.subtotal, 0);
-    const cuentaSolicitada = pedidosMesa.some((pedido) => pedido.cuentaSolicitada === true);
-    const hayPedidoListo = pedidosActivosMesa.some(
-        (pedido) => pedido.estado === 'LISTO' || pedido.estado === 'ENTREGADO'
-    );
 
     if (isLoading) {
         return (
@@ -388,7 +238,7 @@ const CartaQR = () => {
                             className="flex flex-row overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:flex-col"
                         >
                             {producto.imagenUrl ? (
-                                <div className="order-2 self-stretch w-28 shrink-0 sm:order-1 sm:h-40 sm:w-full">
+                                <div className="order-2 self-stretch w-28 shrink-0 sm:order-1 sm:h-48 sm:w-full">
                                     <img
                                         src={producto.imagenUrl}
                                         alt={producto.nombre}
@@ -397,7 +247,7 @@ const CartaQR = () => {
                                     />
                                 </div>
                             ) : (
-                                <div className="order-2 self-stretch flex w-28 shrink-0 items-center justify-center bg-slate-100 text-slate-400 sm:order-1 sm:h-40 sm:w-full">
+                                <div className="order-2 self-stretch flex w-28 shrink-0 items-center justify-center bg-slate-100 text-slate-400 sm:order-1 sm:h-48 sm:w-full">
                                     <UtensilsCrossed className="h-8 w-8 sm:h-10 sm:w-10" />
                                 </div>
                             )}
@@ -414,18 +264,18 @@ const CartaQR = () => {
                                 <p className="mb-2 line-clamp-2 flex-1 text-xs text-slate-500 sm:mb-4">
                                     {producto.descripcion}
                                 </p>
-                                {carrito.some((item) => item.producto.id === producto.id) ? (
+                                {cantidadDe(producto.id) > 0 ? (
                                     <div className="mt-auto flex items-center justify-end gap-3">
                                         <button
                                             type="button"
                                             aria-label={`Quitar una unidad de ${producto.nombre}`}
-                                            onClick={() => actualizarCantidad(producto.id, -1)}
+                                            onClick={() => quitarDelCarrito(producto.id)}
                                             className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-slate-700 transition-colors hover:bg-slate-100"
                                         >
                                             <Minus className="h-4 w-4" />
                                         </button>
                                         <span aria-live="polite" className="min-w-5 text-center font-bold text-slate-800">
-                                            {carrito.find((item) => item.producto.id === producto.id)?.cantidad}
+                                            {cantidadDe(producto.id)}
                                         </span>
                                         <button
                                             type="button"
@@ -518,7 +368,7 @@ const CartaQR = () => {
                                         <div className="flex items-center gap-2">
                                             <button
                                                 type="button"
-                                                onClick={() => actualizarCantidad(item.producto.id, -1)}
+                                                onClick={() => quitarDelCarrito(item.producto.id)}
                                                 className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-700"
                                             >
                                                 <Minus className="w-4 h-4" />
@@ -567,7 +417,7 @@ const CartaQR = () => {
                                 type="button"
                                 disabled={confirmarPedidoMutation.isPending}
                                 onClick={() => {
-                                    setCarrito([]);
+                                    limpiarCarrito();
                                     setMostrarCarrito(false);
                                 }}
                                 className="w-full rounded-xl border border-slate-200 py-3 font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
