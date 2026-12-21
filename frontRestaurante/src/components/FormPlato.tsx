@@ -9,6 +9,7 @@ import { Upload } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { extraerMensajeError } from '../utils/errorMessage';
 import type { Categoria, Producto } from '../interfaces/producto.interface';
+import { subirImagenRequest } from '../api/consultas';
 
 const ingredienteCantidadSchema = z.object({
     ingredienteId: z.number().min(1, 'Selecciona un ingrediente'),
@@ -100,15 +101,10 @@ const FormPlato = ({ productoAEditar, onCancelEdit }: FormPlatoProps) => {
         const archivo = e.target.files?.[0];
         if (!archivo) return;
 
-        const formData = new FormData();
-        formData.append('file', archivo);
-
         setSubiendoImagen(true);
         try {
-            const response = await api.post('/api/rest/imagenes/upload', formData, {
-                headers: { 'Content-Type': 'multipart/form-data' },
-            });
-            setValue('imagenUrl', response.data.url, { shouldValidate: true });
+            const url = await subirImagenRequest(archivo);
+            setValue('imagenUrl', url, { shouldValidate: true });
             toast.success('Foto subida a Cloudinary');
         } catch (err: unknown) {
             toast.error(extraerMensajeError(err, 'No se pudo subir la imagen'));

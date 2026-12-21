@@ -4,6 +4,7 @@ import com.example.restaurante.dominio.ServicioCategoria;
 import com.example.restaurante.dominio.ServicioRestaurante;
 import com.example.restaurante.dominio.ServicioStock;
 import com.example.restaurante.dto.CartaPublicaResponse;
+import com.example.restaurante.dto.PedidoMesaActivaResponse;
 import com.example.restaurante.dto.PedidoPublicoRequest;
 import com.example.restaurante.entidades.*;
 import com.example.restaurante.entidades.estado.EstadoPedido;
@@ -54,7 +55,15 @@ public class ControladorPublico {
         List<Categoria> categorias = servicioCategoria.listarPorRestaurante(restauranteId, true);
         List<Producto> productos = servicioRestaurante.getPlatos(restauranteId);
 
-        return ResponseEntity.ok(new CartaPublicaResponse(restaurante.getNombre(), categorias, productos));
+        return ResponseEntity.ok(new CartaPublicaResponse(
+                restaurante.getNombre(),
+                restaurante.getLogoUrl(),
+                restaurante.getColorPrimario(),
+                restaurante.getColorSecundario(),
+                restaurante.getTipografia(),
+                categorias,
+                productos
+        ));
     }
 
     @PostMapping("/pedidos")
@@ -107,6 +116,21 @@ public class ControladorPublico {
             @PathVariable String sesionMesaId) {
         return ResponseEntity.ok(
                 repositorioPedido.findByRestauranteIdAndSesionMesaIdOrderByFechaDescIdDesc(restauranteId, sesionMesaId)
+        );
+    }
+
+    @GetMapping("/mesas/{numeroMesa}/pedidos-activos")
+    public ResponseEntity<List<PedidoMesaActivaResponse>> getPedidosActivosPorMesa(
+            @PathVariable Long restauranteId,
+            @PathVariable Integer numeroMesa) {
+        if (numeroMesa < 1) {
+            return ResponseEntity.badRequest().build();
+        }
+        return ResponseEntity.ok(
+                servicioRestaurante.obtenerPedidosActivosPorMesa(restauranteId, numeroMesa)
+                        .stream()
+                        .map(PedidoMesaActivaResponse::desde)
+                        .toList()
         );
     }
 

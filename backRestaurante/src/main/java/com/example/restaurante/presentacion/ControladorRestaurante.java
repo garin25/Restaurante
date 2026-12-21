@@ -54,7 +54,33 @@ public class ControladorRestaurante {
                 restaurante.getId(),
                 restaurante.getNombre(),
                 restaurante.getSlug(),
-                restaurante.getCodigoInvitacion()
+                restaurante.getCodigoInvitacion(),
+                restaurante.getLogoUrl(),
+                restaurante.getColorPrimario(),
+                restaurante.getColorSecundario(),
+                restaurante.getTipografia()
+        ));
+    }
+
+    @PutMapping("/mi-restaurante/personalizacion")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<MiRestauranteResponse> actualizarPersonalizacion(
+            @RequestBody PersonalizacionRestauranteRequest request,
+            Authentication authentication) {
+        Restaurante restaurante = getUsuarioAutenticado(authentication).getRestaurante();
+        if (restaurante == null) {
+            throw new IllegalStateException("El usuario no pertenece a ningún restaurante.");
+        }
+        Restaurante actualizado = servicioRestaurante.actualizarPersonalizacion(restaurante.getId(), request);
+        return ResponseEntity.ok(new MiRestauranteResponse(
+                actualizado.getId(),
+                actualizado.getNombre(),
+                actualizado.getSlug(),
+                actualizado.getCodigoInvitacion(),
+                actualizado.getLogoUrl(),
+                actualizado.getColorPrimario(),
+                actualizado.getColorSecundario(),
+                actualizado.getTipografia()
         ));
     }
 
@@ -160,7 +186,12 @@ public class ControladorRestaurante {
         }
 
         return ResponseEntity.ok(
-                servicioRestaurante.hacerPedido(pedido, usuarioLogueado, usuarioLogueado.getRestaurante())
+                servicioRestaurante.hacerPedido(
+                        pedido,
+                        usuarioLogueado,
+                        usuarioLogueado.getRestaurante(),
+                        pedidoDTO.getNumeroMesa()
+                )
         );
     }
 
@@ -205,6 +236,20 @@ public class ControladorRestaurante {
         Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
         servicioRestaurante.eliminarPedido(id, restauranteId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/pedidos/{id}/cancelar")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'CAMARERO')")
+    public ResponseEntity<Pedido> cancelarPedido(@PathVariable Long id, Authentication authentication) {
+        Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
+        return ResponseEntity.ok(servicioRestaurante.cancelarPedido(id, restauranteId));
+    }
+
+    @PatchMapping("/pedidos/{id}/cerrar")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'CAMARERO')")
+    public ResponseEntity<Pedido> cerrarPedido(@PathVariable Long id, Authentication authentication) {
+        Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
+        return ResponseEntity.ok(servicioRestaurante.cerrarPedido(id, restauranteId));
     }
 
     @GetMapping("/pedido/{id}")

@@ -73,11 +73,36 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
     }
 
     @Override
+    public Restaurante actualizarPersonalizacion(
+            Long restauranteId,
+            PersonalizacionRestauranteRequest request) {
+        Restaurante restaurante = repositorioRestaurante.findById(restauranteId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Restaurante", restauranteId));
+        restaurante.setLogoUrl(normalizarCampoOpcional(request.logoUrl()));
+        restaurante.setColorPrimario(normalizarCampoOpcional(request.colorPrimario()));
+        restaurante.setColorSecundario(normalizarCampoOpcional(request.colorSecundario()));
+        restaurante.setTipografia(normalizarCampoOpcional(request.tipografia()));
+        return repositorioRestaurante.save(restaurante);
+    }
+
+    private String normalizarCampoOpcional(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        return valor.trim();
+    }
+
+    @Override
     @Transactional
-    public Pedido hacerPedido(List<DetallePedido> pedidoFront, Usuario usuario, Restaurante restaurante) {
+    public Pedido hacerPedido(
+            List<DetallePedido> pedidoFront,
+            Usuario usuario,
+            Restaurante restaurante,
+            Integer numeroMesa) {
         Pedido pedido = new Pedido();
         pedido.setUsuario(usuario);
         pedido.setRestaurante(restaurante);
+        pedido.setNumeroMesa(numeroMesa);
         boolean creadoPorPersonalAutorizado = usuario != null
                 && usuario.getRoles() != null
                 && (usuario.getRoles().contains(RolNombre.ROLE_CAMARERO)
@@ -191,6 +216,55 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
         }
 
         return pedidosActivos;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Pedido> obtenerPedidosActivosPorMesa(Long restauranteId, Integer numeroMesa) {
+        return repositorioPedido.findPedidosActivosPorRestauranteYNumeroMesa(
+                restauranteId,
+                numeroMesa,
+                List.of(EstadoPedido.CANCELADO, EstadoPedido.CERRADO)
+        );
+    }
+
+    @Override
+    @Transactional
+    public Pedido cancelarPedido(Long id, Long restauranteId) {
+        Pedido pedido = repositorioPedido.findByIdAndRestauranteId(id, restauranteId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Pedido", id));
+        if (pedido.getEstado() == EstadoPedido.CANCELADO || pedido.getEstado() == EstadoPedido.CERRADO) {
+            throw new IllegalStateException("El pedido ya está cancelado o cerrado");
+        }
+        if (pedido.getEstado() == EstadoPedido.PENDIENTE) {
+            servicioStock.devolverStock(pedido.getDetalles(), restauranteId);
+        }
+        pedido.setEstado(EstadoPedido.CANCELADO);
+        pedido.setCuentaSolicitada(false);
+        Pedido pedidoActualizado = repositorioPedido.save(pedido);
+        messagingTemplate.convertAndSend(
+                "/topic/restaurante/" + restauranteId + "/pedidos",
+                pedidoActualizado
+        );
+        return pedidoActualizado;
+    }
+
+    @Override
+    @Transactional
+    public Pedido cerrarPedido(Long id, Long restauranteId) {
+        Pedido pedido = repositorioPedido.findByIdAndRestauranteId(id, restauranteId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Pedido", id));
+        if (pedido.getEstado() != EstadoPedido.LISTO) {
+            throw new IllegalStateException("Solo se puede cerrar un pedido que esté LISTO");
+        }
+        pedido.setEstado(EstadoPedido.CERRADO);
+        pedido.setCuentaSolicitada(false);
+        Pedido pedidoActualizado = repositorioPedido.save(pedido);
+        messagingTemplate.convertAndSend(
+                "/topic/restaurante/" + restauranteId + "/pedidos",
+                pedidoActualizado
+        );
+        return pedidoActualizado;
     }
 
     public Pedido actualizarDemoraPedido(Long pedidoId, Long restauranteId, Integer minutosExtra) {

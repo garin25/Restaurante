@@ -30,6 +30,23 @@ const ESTADOS_COMENSAL: Record<string, { label: string; clase: string }> = {
     ENTREGADO: { label: 'Entregado', clase: 'bg-green-100 text-green-800' },
 };
 
+type EstiloIdentidadCarta = React.CSSProperties & {
+    '--color-primario': string;
+    '--color-secundario': string;
+};
+
+const obtenerEstiloIdentidadCarta = (carta: CartaPublicaResponse): EstiloIdentidadCarta => {
+    const tipografia = carta.tipografia === 'Poppins' || carta.tipografia === 'Playfair Display'
+        ? carta.tipografia
+        : 'Inter';
+    const familia = tipografia === 'Playfair Display' ? 'serif' : 'sans-serif';
+    return {
+        '--color-primario': carta.colorPrimario ?? '#f97316',
+        '--color-secundario': carta.colorSecundario ?? '#0f172a',
+        fontFamily: `"${tipografia}", ${familia}`,
+    };
+};
+
 interface CatalogoCartaProps {
     carta: CartaPublicaResponse;
     modoSoloLectura: boolean;
@@ -58,7 +75,7 @@ const CatalogoCarta = ({
                         type="button"
                         onClick={() => setCategoriaSeleccionada('TODAS')}
                         className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${categoriaSeleccionada === 'TODAS'
-                            ? 'bg-slate-900 text-white'
+                            ? 'bg-[var(--color-secundario)] text-white'
                             : 'bg-white text-slate-700 border border-slate-200'
                             }`}
                     >
@@ -70,7 +87,7 @@ const CatalogoCarta = ({
                             type="button"
                             onClick={() => setCategoriaSeleccionada(categoria.id)}
                             className={`px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${categoriaSeleccionada === categoria.id
-                                ? 'bg-slate-900 text-white'
+                                ? 'bg-[var(--color-secundario)] text-white'
                                 : 'bg-white text-slate-700 border border-slate-200'
                                 }`}
                         >
@@ -108,7 +125,7 @@ const CatalogoCarta = ({
                                     <h3 className="line-clamp-2 font-bold leading-tight text-slate-800 md:font-semibold">
                                         {producto.nombre}
                                     </h3>
-                                    <span className="whitespace-nowrap text-sm font-extrabold text-orange-600 sm:text-base">
+                                    <span className="whitespace-nowrap text-sm font-extrabold text-[var(--color-primario)] sm:text-base">
                                         ${producto.precio}
                                     </span>
                                 </div>
@@ -133,7 +150,7 @@ const CatalogoCarta = ({
                                                 type="button"
                                                 aria-label={`Agregar una unidad de ${producto.nombre}`}
                                                 onClick={() => agregarAlCarrito?.(producto)}
-                                                className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-900 text-white transition-colors hover:bg-slate-800"
+                                                className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-primario)] text-white transition-opacity hover:opacity-85"
                                             >
                                                 <Plus className="h-4 w-4" />
                                             </button>
@@ -142,7 +159,7 @@ const CatalogoCarta = ({
                                         <button
                                             type="button"
                                             onClick={() => agregarAlCarrito?.(producto)}
-                                            className="mt-auto min-h-10 w-full rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-slate-800 active:scale-[0.98] sm:mt-0"
+                                            className="mt-auto min-h-10 w-full rounded-xl bg-[var(--color-primario)] px-4 py-2 text-sm font-bold text-white transition-opacity hover:opacity-85 active:scale-[0.98] sm:mt-0"
                                         >
                                             + Agregar
                                         </button>
@@ -244,9 +261,16 @@ const CartaQRSoloLectura = ({ restauranteId }: { restauranteId: string | undefin
     }
 
     return (
-        <div className="min-h-screen bg-slate-50">
-            <header className="sticky top-0 z-40 h-[72px] bg-slate-900 px-4 py-4 text-white">
+        <div className="min-h-screen bg-slate-50" style={obtenerEstiloIdentidadCarta(carta)}>
+            <header className="sticky top-0 z-40 h-[72px] px-4 py-4 text-white" style={{ backgroundColor: 'var(--color-secundario)' }}>
                 <div className="mx-auto flex h-full max-w-6xl items-center">
+                    {carta.logoUrl ? (
+                        <img
+                            src={carta.logoUrl}
+                            alt={carta.nombreRestaurante}
+                            className="mr-3 h-12 w-12 shrink-0 rounded-full border border-white/20 bg-white object-cover shadow-sm sm:h-14 sm:w-14"
+                        />
+                    ) : null}
                     <div>
                         <h1 className="text-lg font-extrabold leading-tight md:font-semibold">
                             {carta.nombreRestaurante}
@@ -340,17 +364,26 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
     }
 
     return (
-        <div className="min-h-screen bg-slate-50 pb-28">
+        <div className="min-h-screen bg-slate-50 pb-28" style={obtenerEstiloIdentidadCarta(carta)}>
             {/* Header */}
-            <header className="sticky top-0 z-40 h-[72px] bg-slate-900 px-4 py-4 text-white">
+            <header className="sticky top-0 z-40 h-[72px] px-4 py-4 text-white" style={{ backgroundColor: 'var(--color-secundario)' }}>
                 <div className="mx-auto flex h-full max-w-6xl items-center justify-between">
-                    <div>
-                        <h1 className="text-lg font-extrabold leading-tight md:font-semibold">
-                            {carta.nombreRestaurante}
-                        </h1>
-                        <p className="text-xs text-slate-300">Carta Digital</p>
+                    <div className="flex min-w-0 items-center">
+                        {carta.logoUrl ? (
+                            <img
+                                src={carta.logoUrl}
+                                alt={carta.nombreRestaurante}
+                                className="mr-3 h-12 w-12 shrink-0 rounded-full border border-white/20 bg-white object-cover shadow-sm sm:h-14 sm:w-14"
+                            />
+                        ) : null}
+                        <div>
+                            <h1 className="text-lg font-extrabold leading-tight md:font-semibold">
+                                {carta.nombreRestaurante}
+                            </h1>
+                            <p className="text-xs text-slate-300">Carta Digital</p>
+                        </div>
                     </div>
-                    <span className="bg-orange-500 text-white text-xs font-bold px-3 py-1.5 rounded-full">
+                    <span className="shrink-0 rounded-full bg-[var(--color-primario)] px-3 py-1.5 text-xs font-bold text-white">
                         Mesa #{numeroMesa}
                     </span>
                 </div>
@@ -378,7 +411,7 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
                                             <p className="font-bold text-slate-800 text-sm">
                                                 Pedido #{pedido.id}
                                             </p>
-                                            <p className="text-xs text-slate-500">
+                                            <p className="text-xs text-[var(--color-primario)]">
                                                 {pedido.detalles
                                                     .map((detalle) => `${detalle.cantidad}x ${detalle.nombreProducto}`)
                                                     .join(', ')}
@@ -409,7 +442,7 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
                                                 Pedido #{item.pedidoId}
                                             </span>
                                         </span>
-                                        <span className="font-semibold text-slate-800 whitespace-nowrap">
+                                        <span className="whitespace-nowrap font-semibold text-[var(--color-primario)]">
                                             ${item.subtotal.toFixed(2)}
                                         </span>
                                     </div>
@@ -417,7 +450,7 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
                             </div>
                             <div className="border-t border-slate-200 pt-3 flex justify-between items-center">
                                 <span className="font-bold text-slate-700">Total a pagar</span>
-                                <span className="text-xl font-black text-slate-900">
+                                <span className="text-xl font-black text-[var(--color-primario)]">
                                     ${totalCuenta.toFixed(2)}
                                 </span>
                             </div>
@@ -426,7 +459,7 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
                                     type="button"
                                     disabled={solicitarCuentaMutation.isPending || cuentaSolicitada || totalCuenta <= 0}
                                     onClick={() => solicitarCuentaMutation.mutate()}
-                                    className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold py-3 rounded-xl transition-colors"
+                                    className="w-full rounded-xl bg-[var(--color-primario)] py-3 font-bold text-white transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     {cuentaSolicitada
                                         ? 'Cuenta solicitada'
@@ -465,12 +498,12 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
                             <p className="text-xs text-slate-500 font-medium">
                                 {totalItems} {totalItems === 1 ? 'ítem' : 'ítems'} en tu pedido
                             </p>
-                            <p className="text-lg font-extrabold text-slate-900">${totalPrecio.toFixed(2)}</p>
+                            <p className="text-lg font-extrabold text-[var(--color-primario)]">${totalPrecio.toFixed(2)}</p>
                         </div>
                         <button
                             type="button"
                             onClick={() => setMostrarCarrito(true)}
-                            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-orange-500 px-3 text-sm font-bold text-white transition-colors hover:bg-orange-600 sm:flex-none sm:px-5"
+                            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--color-primario)] px-3 text-sm font-bold text-white transition-opacity hover:opacity-85 sm:flex-none sm:px-5"
                         >
                             <ShoppingBag className="h-5 w-5 shrink-0" />
                             <span>Ver Pedido ({totalItems}) · ${totalPrecio.toFixed(2)}</span>
@@ -557,13 +590,13 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
                         <div className="pt-3 border-t border-slate-200 space-y-3">
                             <div className="flex justify-between font-extrabold text-slate-900 text-lg">
                                 <span>Total</span>
-                                <span>${totalPrecio.toFixed(2)}</span>
+                                <span className="text-[var(--color-primario)]">${totalPrecio.toFixed(2)}</span>
                             </div>
                             <button
                                 type="button"
                                 disabled={confirmarPedidoMutation.isPending}
                                 onClick={() => confirmarPedidoMutation.mutate()}
-                                className="w-full bg-orange-500 hover:bg-orange-600 disabled:bg-orange-300 text-white font-bold py-3 rounded-xl transition-colors"
+                                className="w-full rounded-xl bg-[var(--color-primario)] py-3 font-bold text-white transition-opacity hover:opacity-85 disabled:opacity-50"
                             >
                                 {confirmarPedidoMutation.isPending
                                     ? 'Enviando pedido...'

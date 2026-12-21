@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { AlertTriangle, BarChart3, Package, Plus, Search, ShoppingBag, Wallet } from 'lucide-react';
+import { AlertTriangle, BarChart3, Package, Palette, Plus, Search, ShoppingBag, Wallet } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { api } from '../api/axiosConfig';
@@ -19,7 +19,14 @@ import { useAuth } from '../context/AuthContext';
 import { extraerMensajeError } from '../utils/errorMessage';
 import { obtenerTipoIngredienteUI } from '../utils/tipoIngredienteUI';
 import type { Ingrediente } from '../interfaces/ingrediente.interface';
-import { consultaIngredientes, consultaMetricasAdmin } from '../api/consultas';
+import {
+  actualizarPersonalizacionRequest,
+  consultaIngredientes,
+  consultaMetricasAdmin,
+  consultaMiRestaurante,
+  subirImagenRequest,
+} from '../api/consultas';
+import type { PersonalizacionRestaurante } from '../interfaces/restaurante.interface';
 
 const formatoMoneda = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -34,7 +41,21 @@ const formatoDia = (fecha: string) =>
     .format(new Date(`${fecha}T00:00:00`))
     .replace('.', '');
 
-type SeccionDashboard = 'metricas' | 'stock';
+type SeccionDashboard = 'metricas' | 'stock' | 'personalizacion';
+
+const COLOR_PRIMARIO_PREDETERMINADO = '#f97316';
+const COLOR_SECUNDARIO_PREDETERMINADO = '#0f172a';
+
+const familiaTipografica = (tipografia: string | null) => {
+  switch (tipografia) {
+    case 'Poppins':
+      return '"Poppins", sans-serif';
+    case 'Playfair Display':
+      return '"Playfair Display", serif';
+    default:
+      return '"Inter", sans-serif';
+  }
+};
 
 export const DashboardAdmin = () => {
   const { user } = useAuth();
@@ -42,13 +63,33 @@ export const DashboardAdmin = () => {
   const [seccion, setSeccion] = useState<SeccionDashboard>('metricas');
   const [busqueda, setBusqueda] = useState('');
   const [cantidades, setCantidades] = useState<Record<number, string>>({});
+  const [personalizacionEditada, setPersonalizacionEditada] = useState<PersonalizacionRestaurante | null>(null);
+  const [subiendoLogo, setSubiendoLogo] = useState(false);
   const restauranteId = user?.restauranteId;
   const esAdmin = user?.rolPrincipal === 'ROLE_ADMIN';
 
-
   const metricasQuery = useQuery(consultaMetricasAdmin(restauranteId, esAdmin));
-
   const ingredientesQuery = useQuery(consultaIngredientes(restauranteId, esAdmin));
+  const restauranteQuery = useQuery(consultaMiRestaurante(restauranteId, esAdmin));
+
+  const personalizacion: PersonalizacionRestaurante = personalizacionEditada ?? {
+    logoUrl: restauranteQuery.data?.logoUrl ?? null,
+    colorPrimario: restauranteQuery.data?.colorPrimario ?? null,
+    colorSecundario: restauranteQuery.data?.colorSecundario ?? null,
+    tipografia: restauranteQuery.data?.tipografia ?? null,
+  };
+
+  const personalizacionMutation = useMutation({
+    mutationFn: actualizarPersonalizacionRequest,
+    onSuccess: () => {
+      toast.success('Personalización actualizada');
+      queryClient.invalidateQueries({ queryKey: ['mi-restaurante', restauranteId] });
+      queryClient.invalidateQueries({ queryKey: ['carta-publica', String(restauranteId)] });
+    },
+    onError: (error: unknown) => {
+      toast.error(extraerMensajeError(error, 'No se pudo actualizar la personalización'));
+    },
+  });
 
   const reponerMutation = useMutation({
     mutationFn: async ({ id, cantidad }: { id: number; cantidad: number }) => {
@@ -86,6 +127,45 @@ export const DashboardAdmin = () => {
     reponerMutation.mutate({ id: ingrediente.id, cantidad });
   };
 
+  const guardarPersonalizacion = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    personalizacionMutation.mutate({
+      ...personalizacion,
+      logoUrl: personalizacion.logoUrl?.trim() || null,
+      colorPrimario: personalizacion.colorPrimario || null,
+      colorSecundario: personalizacion.colorSecundario || null,
+      tipografia: personalizacion.tipografia || null,
+    });
+  };
+
+  const handleSubirLogo = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const archivo = event.currentTarget.files?.[0];
+    if (!archivo) return;
+    const inputArchivo = event.currentTarget;
+
+    setSubiendoLogo(true);
+    try {
+      const logoUrl = await subirImagenRequest(archivo);
+      actualizarCampoPersonalizacion('logoUrl', logoUrl);
+      toast.success('Logo subido correctamente');
+    } catch (error: unknown) {
+      toast.error(extraerMensajeError(error, 'No se pudo subir el logo'));
+    } finally {
+      setSubiendoLogo(false);
+      inputArchivo.value = '';
+    }
+  };
+
+  const actualizarCampoPersonalizacion = <K extends keyof PersonalizacionRestaurante>(
+    campo: K,
+    valor: PersonalizacionRestaurante[K],
+  ) => {
+    setPersonalizacionEditada((actual) => ({ ...personalizacion, ...actual, [campo]: valor }));
+  };
+
+  const colorPrimarioVista = personalizacion.colorPrimario ?? COLOR_PRIMARIO_PREDETERMINADO;
+  const colorSecundarioVista = personalizacion.colorSecundario ?? COLOR_SECUNDARIO_PREDETERMINADO;
+
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <header className="flex flex-col gap-1">
@@ -120,6 +200,19 @@ export const DashboardAdmin = () => {
         >
           <Package className="h-4 w-4" />
           Control de stock
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={seccion === 'personalizacion'}
+          onClick={() => setSeccion('personalizacion')}
+          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${seccion === 'personalizacion'
+            ? 'border-orange-500 text-orange-700'
+            : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+        >
+          <Palette className="h-4 w-4" />
+          Personalización
         </button>
       </div>
 
@@ -229,7 +322,7 @@ export const DashboardAdmin = () => {
             </div>
           )}
         </section>
-      ) : (
+      ) : seccion === 'stock' ? (
         <section role="tabpanel" aria-label="Control de stock" className="space-y-5">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
@@ -341,6 +434,135 @@ export const DashboardAdmin = () => {
               )}
             </div>
           )}
+        </section>
+      ) : (
+        <section role="tabpanel" aria-label="Personalización de la carta" className="grid gap-6 lg:grid-cols-2">
+          <form onSubmit={guardarPersonalizacion} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900 md:font-semibold">Identidad de la carta</h2>
+              <p className="mt-1 text-sm text-slate-500">Personalizá cómo se ve la carta QR de tu restaurante.</p>
+            </div>
+
+            {restauranteQuery.isLoading ? (
+              <p className="text-sm text-slate-500">Cargando personalización...</p>
+            ) : restauranteQuery.isError ? (
+              <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
+                No se pudo cargar la personalización. Actualizá la página para volver a intentar.
+              </p>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <label htmlFor="logo-restaurante" className="block text-sm font-semibold text-slate-700">
+                    Logo del restaurante
+                  </label>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <input
+                      id="logo-restaurante"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      onChange={handleSubirLogo}
+                      disabled={subiendoLogo}
+                      className="min-w-0 flex-1 text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-200 disabled:opacity-60"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => actualizarCampoPersonalizacion('logoUrl', null)}
+                      disabled={!personalizacion.logoUrl || subiendoLogo}
+                      className="self-start rounded-lg px-2.5 py-2 text-sm font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40 sm:self-auto"
+                    >
+                      Quitar logo
+                    </button>
+                  </div>
+                  {subiendoLogo && <p className="text-xs text-slate-500">Subiendo logo...</p>}
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
+                    <span className="text-sm font-semibold text-slate-700">Color primario</span>
+                    <input
+                      type="color"
+                      aria-label="Color primario"
+                      value={colorPrimarioVista}
+                      onChange={(event) => actualizarCampoPersonalizacion('colorPrimario', event.target.value)}
+                      className="h-10 w-14 cursor-pointer rounded border-0 bg-transparent p-0"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
+                    <span className="text-sm font-semibold text-slate-700">Color secundario</span>
+                    <input
+                      type="color"
+                      aria-label="Color secundario"
+                      value={colorSecundarioVista}
+                      onChange={(event) => actualizarCampoPersonalizacion('colorSecundario', event.target.value)}
+                      className="h-10 w-14 cursor-pointer rounded border-0 bg-transparent p-0"
+                    />
+                  </label>
+                </div>
+
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-semibold text-slate-700">Tipografía</span>
+                  <select
+                    value={personalizacion.tipografia ?? ''}
+                    onChange={(event) => actualizarCampoPersonalizacion('tipografia', event.target.value || null)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+                  >
+                    <option value="">Predeterminada / Inter</option>
+                    <option value="Inter">Moderna / Inter</option>
+                    <option value="Poppins">Redondeada / Poppins</option>
+                    <option value="Playfair Display">Clásica / Playfair Display</option>
+                  </select>
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={personalizacionMutation.isPending}
+                  className="w-full rounded-xl px-4 py-3 text-sm font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                  style={{ backgroundColor: colorPrimarioVista }}
+                >
+                  {personalizacionMutation.isPending ? 'Guardando...' : 'Guardar personalización'}
+                </button>
+              </>
+            )}
+          </form>
+
+          <div className="space-y-3">
+            <h2 className="text-lg font-bold text-slate-900 md:font-semibold">Vista previa</h2>
+            <div
+              className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm"
+              style={{ fontFamily: familiaTipografica(personalizacion.tipografia) }}
+            >
+              <header
+                className="flex min-h-20 items-center gap-3 px-5 py-4 text-white"
+                style={{ backgroundColor: colorSecundarioVista }}
+              >
+                {personalizacion.logoUrl ? (
+                  <img src={personalizacion.logoUrl} alt="" className="h-11 w-11 rounded-full bg-white object-contain p-1" />
+                ) : null}
+                <span className="text-lg font-bold">{restauranteQuery.data?.nombre ?? 'Mi Restaurante'}</span>
+              </header>
+              <div className="space-y-4 p-5">
+                <div className="flex items-center justify-between rounded-xl bg-white p-4 shadow-sm">
+                  <span className="font-semibold text-slate-800">Plato del día</span>
+                  <span className="font-bold" style={{ color: colorPrimarioVista }}>$4.500</span>
+                </div>
+                <div className="flex gap-2">
+                  <span
+                    className="rounded-full px-4 py-2 text-sm font-semibold text-white"
+                    style={{ backgroundColor: colorSecundarioVista }}
+                  >
+                    Todas
+                  </span>
+                  <button
+                    type="button"
+                    className="rounded-xl px-4 py-2 text-sm font-bold text-white"
+                    style={{ backgroundColor: colorPrimarioVista }}
+                  >
+                    + Agregar
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
       )}
 

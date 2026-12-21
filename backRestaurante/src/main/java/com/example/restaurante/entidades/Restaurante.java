@@ -27,6 +27,14 @@ public class Restaurante {
     @Column(unique = true, nullable = false)
     private String codigoInvitacion;
 
+    private String logoUrl;
+
+    private String colorPrimario;
+
+    private String colorSecundario;
+
+    private String tipografia;
+
     private boolean activo = true;
 
     @PrePersist

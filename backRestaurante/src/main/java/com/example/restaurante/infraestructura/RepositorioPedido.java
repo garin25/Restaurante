@@ -1,6 +1,7 @@
 package com.example.restaurante.infraestructura;
 
 import com.example.restaurante.entidades.Pedido;
+import com.example.restaurante.entidades.estado.EstadoPedido;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -51,6 +52,21 @@ public interface RepositorioPedido extends JpaRepository<Pedido, Long> {
     List<Pedido> findByRestauranteIdAndSesionMesaIdOrderByFechaDescIdDesc(
             @Param("restauranteId") Long restauranteId,
             @Param("sesionMesaId") String sesionMesaId);
+
+    @Query("""
+            SELECT DISTINCT p
+            FROM Pedido p
+            LEFT JOIN FETCH p.detalles d
+            LEFT JOIN FETCH d.producto
+            WHERE p.restaurante.id = :restauranteId
+              AND p.numeroMesa = :numeroMesa
+              AND p.estado NOT IN :estadosTerminales
+            ORDER BY p.fecha DESC, p.id DESC
+            """)
+    List<Pedido> findPedidosActivosPorRestauranteYNumeroMesa(
+            @Param("restauranteId") Long restauranteId,
+            @Param("numeroMesa") Integer numeroMesa,
+            @Param("estadosTerminales") List<EstadoPedido> estadosTerminales);
 
     @Query(value = """
             SELECT CAST(p.fecha AS date) AS "fecha",

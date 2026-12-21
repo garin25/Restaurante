@@ -5,14 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { ChefHat, Copy, Home, LogOut, Menu, Package, UtensilsCrossed, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../api/axiosConfig';
-import { consultaPedidos, consultaPlatos } from '../api/consultas';
-
-interface MiRestauranteInfo {
-  id: number;
-  nombre: string;
-  slug: string;
-  codigoInvitacion: string;
-}
+import { consultaMiRestaurante, consultaPedidos, consultaPlatos } from '../api/consultas';
 
 interface NombreRestauranteInfo {
   nombre: string;
@@ -24,14 +17,9 @@ const MainLayout = () => {
   const queryClient = useQueryClient();
   const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
 
-  const { data: miRestaurante } = useQuery<MiRestauranteInfo>({
-    queryKey: ['mi-restaurante', user?.restauranteId],
-    enabled: user?.rolPrincipal === 'ROLE_ADMIN' && !!user?.restauranteId,
-    queryFn: async () => {
-      const response = await api.get('/api/rest/mi-restaurante');
-      return response.data;
-    },
-  });
+  const { data: miRestaurante } = useQuery(
+    consultaMiRestaurante(user?.restauranteId, user?.rolPrincipal === 'ROLE_ADMIN')
+  );
 
   const { data: nombreRestaurante } = useQuery<NombreRestauranteInfo>({
     queryKey: ['nombre-restaurante', user?.restauranteId],

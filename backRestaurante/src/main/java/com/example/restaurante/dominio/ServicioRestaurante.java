@@ -1,6 +1,7 @@
 package com.example.restaurante.dominio;
 
 import com.example.restaurante.dto.CreateIngrediente;
+import com.example.restaurante.dto.PersonalizacionRestauranteRequest;
 import com.example.restaurante.dto.PlatoDTO;
 import com.example.restaurante.dto.RecursosDTO;
 import com.example.restaurante.entidades.*;
@@ -16,14 +17,26 @@ public interface ServicioRestaurante {
 
     List<Producto> getPlatosPorSlug(String slug);
 
+    Restaurante actualizarPersonalizacion(Long restauranteId, PersonalizacionRestauranteRequest request);
+
     @Transactional
-    Pedido hacerPedido(List<DetallePedido> pedidoFront, Usuario usuario, Restaurante restaurante);
+    Pedido hacerPedido(
+            List<DetallePedido> pedidoFront,
+            Usuario usuario,
+            Restaurante restaurante,
+            Integer numeroMesa);
 
     double calcularPrecioFinal(List<DetallePedido> productos);
 
     Page<Pedido> obtenerTodosLosPedidos(Long restauranteId, Pageable pageable);
 
     List<Pedido> solicitarCuentaPorSesionMesa(Long restauranteId, String sesionMesaId);
+
+    List<Pedido> obtenerPedidosActivosPorMesa(Long restauranteId, Integer numeroMesa);
+
+    Pedido cancelarPedido(Long id, Long restauranteId);
+
+    Pedido cerrarPedido(Long id, Long restauranteId);
 
     Producto crearPlato(PlatoDTO plato, Restaurante restaurante);
 

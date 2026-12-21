@@ -6,6 +6,7 @@ import type { RecursosResponse } from '../interfaces/ingrediente.interface';
 import type { MetricasRestaurante } from '../interfaces/metricas.interface';
 import type { DetalleEditarPayload } from '../interfaces/detallePedido.interface';
 import type { CartaPublicaResponse } from '../interfaces/carta.interface';
+import type { MiRestauranteResponse, PersonalizacionRestaurante } from '../interfaces/restaurante.interface';
 
 interface PaginaPedidos {
     content: Pedido[];
@@ -37,6 +38,33 @@ export const consultaCartaPublica = (
             return response.data;
         },
     });
+
+export const consultaMiRestaurante = (restauranteId?: number | null, enabled = true) =>
+    queryOptions({
+        queryKey: ['mi-restaurante', restauranteId],
+        enabled: enabled && !!restauranteId,
+        queryFn: async () => {
+            const response = await api.get<MiRestauranteResponse>('/api/rest/mi-restaurante');
+            return response.data;
+        },
+    });
+
+export const actualizarPersonalizacionRequest = async (personalizacion: PersonalizacionRestaurante) => {
+    const response = await api.put<MiRestauranteResponse>(
+        '/api/rest/mi-restaurante/personalizacion',
+        personalizacion
+    );
+    return response.data;
+};
+
+export const subirImagenRequest = async (archivo: File): Promise<string> => {
+    const formData = new FormData();
+    formData.append('file', archivo);
+    const response = await api.post<{ url: string }>('/api/rest/imagenes/upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data.url;
+};
 
 export const consultaPedidosMesa = (
     restauranteId: string | undefined,

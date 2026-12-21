@@ -1,5 +1,6 @@
 package com.example.restaurante.dominio;
 
+import com.example.restaurante.dto.PersonalizacionRestauranteRequest;
 import com.example.restaurante.dto.PlatoDTO;
 import com.example.restaurante.entidades.*;
 import com.example.restaurante.entidades.enums.RolNombre;
@@ -44,6 +45,25 @@ class ServicioRestauranteTest {
     private ServicioRestauranteImpl servicioRestaurante;
 
     @Test
+    void actualizarPersonalizacion_normalizaCamposVaciosANull() {
+        Restaurante restaurante = new Restaurante();
+        restaurante.setId(1L);
+        when(repositorioRestaurante.findById(1L)).thenReturn(Optional.of(restaurante));
+        when(repositorioRestaurante.save(restaurante)).thenReturn(restaurante);
+
+        Restaurante actualizado = servicioRestaurante.actualizarPersonalizacion(
+                1L,
+                new PersonalizacionRestauranteRequest("  ", "#112233", null, " Playfair Display ")
+        );
+
+        assertNull(actualizado.getLogoUrl());
+        assertEquals("#112233", actualizado.getColorPrimario());
+        assertNull(actualizado.getColorSecundario());
+        assertEquals("Playfair Display", actualizado.getTipografia());
+        verify(repositorioRestaurante).save(restaurante);
+    }
+
+    @Test
     void testHacerPedido_DelegaDescuentoEnServicioStockYAsignaRestaurante() {
         Restaurante rest = new Restaurante();
         rest.setId(1L);
@@ -62,13 +82,66 @@ class ServicioRestauranteTest {
         when(repositorioProducto.findByIdAndRestauranteId(10L, 1L)).thenReturn(Optional.of(burger));
         when(repositorioPedido.save(any(Pedido.class))).thenAnswer(i -> i.getArguments()[0]);
 
-        Pedido resultado = servicioRestaurante.hacerPedido(List.of(detalle), camarero, rest);
+        Pedido resultado = servicioRestaurante.hacerPedido(List.of(detalle), camarero, rest, 4);
 
         assertNotNull(resultado);
         assertEquals(1L, resultado.getRestaurante().getId());
+        assertEquals(4, resultado.getNumeroMesa());
         assertEquals(EstadoPedido.EN_COCINA, resultado.getEstado());
         verify(servicioStock).descontarStock(List.of(detalle), 1L);
         verify(messagingTemplate).convertAndSend(eq("/topic/restaurante/1/pedidos"), any(Pedido.class));
+    }
+
+    @Test
+    void obtenerPedidosActivosPorMesa_excluyePedidosCanceladosYCerrados() {
+        Pedido pendiente = new Pedido();
+        pendiente.setEstado(EstadoPedido.PENDIENTE);
+        when(repositorioPedido.findPedidosActivosPorRestauranteYNumeroMesa(
+                eq(1L),
+                eq(4),
+                eq(List.of(EstadoPedido.CANCELADO, EstadoPedido.CERRADO))
+        )).thenReturn(List.of(pendiente));
+
+        List<Pedido> pedidos = servicioRestaurante.obtenerPedidosActivosPorMesa(1L, 4);
+
+        assertEquals(List.of(pendiente), pedidos);
+        verify(repositorioPedido).findPedidosActivosPorRestauranteYNumeroMesa(
+                1L,
+                4,
+                List.of(EstadoPedido.CANCELADO, EstadoPedido.CERRADO)
+        );
+    }
+
+    @Test
+    void cancelarPedido_pendienteDevuelveStockYNotificaCambio() {
+        Pedido pedido = new Pedido();
+        pedido.setId(5L);
+        pedido.setEstado(EstadoPedido.PENDIENTE);
+        pedido.setDetalles(List.of(new DetallePedido()));
+        when(repositorioPedido.findByIdAndRestauranteId(5L, 1L)).thenReturn(Optional.of(pedido));
+        when(repositorioPedido.save(pedido)).thenReturn(pedido);
+
+        Pedido cancelado = servicioRestaurante.cancelarPedido(5L, 1L);
+
+        assertEquals(EstadoPedido.CANCELADO, cancelado.getEstado());
+        verify(servicioStock).devolverStock(pedido.getDetalles(), 1L);
+        verify(messagingTemplate).convertAndSend(eq("/topic/restaurante/1/pedidos"), eq(pedido));
+    }
+
+    @Test
+    void cerrarPedido_listoLiberaMesaYNotificaCambio() {
+        Pedido pedido = new Pedido();
+        pedido.setId(5L);
+        pedido.setNumeroMesa(4);
+        pedido.setEstado(EstadoPedido.LISTO);
+        when(repositorioPedido.findByIdAndRestauranteId(5L, 1L)).thenReturn(Optional.of(pedido));
+        when(repositorioPedido.save(pedido)).thenReturn(pedido);
+
+        Pedido cerrado = servicioRestaurante.cerrarPedido(5L, 1L);
+
+        assertEquals(EstadoPedido.CERRADO, cerrado.getEstado());
+        assertEquals(4, cerrado.getNumeroMesa());
+        verify(messagingTemplate).convertAndSend(eq("/topic/restaurante/1/pedidos"), eq(pedido));
     }
 
     @Test

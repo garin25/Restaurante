@@ -22,8 +22,21 @@ public enum EstadoPedido {
     LISTO {
         @Override
         public void siguiente(Pedido p) {
-            // Ya no avanza más o pasa a Entregado
-            throw new RuntimeException("El pedido ya está listo");
+            throw new IllegalStateException("El pedido ya está listo");
+        }
+    },
+
+    CANCELADO {
+        @Override
+        public void siguiente(Pedido p) {
+            throw new IllegalStateException("Un pedido cancelado no puede avanzar");
+        }
+    },
+
+    CERRADO {
+        @Override
+        public void siguiente(Pedido p) {
+            throw new IllegalStateException("Un pedido cerrado no puede avanzar");
         }
     };
 
