@@ -3,12 +3,11 @@ import toast from 'react-hot-toast';
 import {
     consultaCartaPublica,
     consultaPedidosActivosPorMesa,
-    consultaPedidosMesa,
     confirmarPedidoPublicoRequest,
     solicitarCuentaMesaRequest,
 } from '../api/consultas';
 import type { ItemCarrito } from '../interfaces/carta.interface';
-import type { Pedido } from '../interfaces/pedido.interface';
+import type { ItemCuentaMesa, PedidoSeguimientoMesa } from '../interfaces/pedido.interface';
 import { extraerMensajeError } from '../utils/errorMessage';
 import { usePedidosRealtime } from './usePedidosRealtime';
 
@@ -39,11 +38,89 @@ export const useSeguimientoPedidosPorMesa = (
     const pedidosQuery = useQuery(consultaPedidosActivosPorMesa(restauranteId, numeroMesa));
     usePedidosRealtime(restauranteId, sesionMesaId ?? '', numeroMesa);
 
+    const pedidosActivosMesa = pedidosQuery.data ?? [];
+    const itemsCuenta: ItemCuentaMesa[] = pedidosActivosMesa.flatMap((pedido) =>
+        pedido.detalles.map((detalle) => {
+            const cantidad = Number(detalle.cantidad);
+            const subtotalDetalle = obtenerSubtotalDetalle(detalle, cantidad);
+            const subtotal = subtotalDetalle
+                ?? (pedido.detalles.length === 1 ? numeroFinito(pedido.precioFinal) : null);
+            const precioUnitario = numeroFinito(detalle.precioUnitario)
+                ?? (subtotal !== null && cantidad > 0 ? subtotal / cantidad : null);
+
+            return {
+                id: detalle.id,
+                pedidoId: pedido.id,
+                cantidad,
+                nombreProducto: detalle.nombreProducto,
+                precioUnitario,
+                subtotal,
+            };
+        })
+    );
+    const totalCuenta = pedidosActivosMesa.reduce((total, pedido) => {
+        const subtotales = pedido.detalles.map((detalle) =>
+            obtenerSubtotalDetalle(detalle, Number(detalle.cantidad))
+        );
+        const tieneTodosLosSubtotales = subtotales.length > 0
+            && subtotales.every((subtotal): subtotal is number => subtotal !== null);
+        const subtotalPedido = tieneTodosLosSubtotales
+            ? subtotales.reduce((subtotal, actual) => subtotal + actual, 0)
+            : numeroFinito(pedido.precioFinal)
+                ?? subtotales.reduce<number>((subtotal, actual) => subtotal + (actual ?? 0), 0);
+        return total + subtotalPedido;
+    }, 0);
+
     return {
-        pedidosActivosMesa: pedidosQuery.data ?? [],
+        pedidosActivosMesa,
+        itemsCuenta,
+        totalCuenta,
+        cuentaSolicitada: pedidosActivosMesa.some((pedido) => pedido.cuentaSolicitada === true),
+        hayPedidoListo: pedidosActivosMesa.some(
+            (pedido) => pedido.estado === 'LISTO' || pedido.estado === 'ENTREGADO'
+        ),
         isLoading: pedidosQuery.isLoading,
         isError: pedidosQuery.isError,
     };
+};
+
+const numeroFinito = (valor: number | null | undefined): number | null =>
+    typeof valor === 'number' && Number.isFinite(valor) ? valor : null;
+
+const obtenerSubtotalDetalle = (
+    detalle: PedidoSeguimientoMesa['detalles'][number],
+    cantidad: number
+): number | null => {
+    const subtotal = numeroFinito(detalle.subtotal);
+    if (subtotal !== null) return subtotal;
+
+    const precioUnitario = numeroFinito(detalle.precioUnitario);
+    return precioUnitario !== null ? precioUnitario * cantidad : null;
+};
+
+export const useSolicitarCuentaMesa = (
+    restauranteId: string | undefined,
+    numeroMesa: number
+) => {
+    const queryClient = useQueryClient();
+    const pedidosActivosQueryKey = ['pedidos-activos-mesa', restauranteId, numeroMesa];
+
+    return useMutation({
+        mutationFn: async () => solicitarCuentaMesaRequest(restauranteId, numeroMesa),
+        onSuccess: () => {
+            queryClient.setQueryData<PedidoSeguimientoMesa[]>(
+                pedidosActivosQueryKey,
+                (pedidos = []) => pedidos.map((pedido) => ({ ...pedido, cuentaSolicitada: true }))
+            );
+            queryClient.invalidateQueries({
+                queryKey: pedidosActivosQueryKey,
+            });
+            toast.success('El camarero ya fue avisado. Gracias.');
+        },
+        onError: (err: unknown) => {
+            toast.error(extraerMensajeError(err, 'No se pudo avisar al camarero'));
+        },
+    });
 };
 
 export const useCartaQR = ({
@@ -55,7 +132,6 @@ export const useCartaQR = ({
     cerrarCarrito,
 }: UseCartaQROptions) => {
     const queryClient = useQueryClient();
-    const pedidosQueryKey = ['pedidos-mesa', restauranteId, sesionMesaId];
 
     const cartaPublica = useCartaPublica(restauranteId);
     const seguimientoMesa = useSeguimientoPedidosPorMesa(
@@ -63,7 +139,6 @@ export const useCartaQR = ({
         numeroMesa,
         sesionMesaId
     );
-    const pedidosQuery = useQuery(consultaPedidosMesa(restauranteId, sesionMesaId));
 
     const confirmarPedidoMutation = useMutation({
         mutationFn: async () => {
@@ -81,11 +156,6 @@ export const useCartaQR = ({
         onSuccess: (nuevoPedido) => {
             limpiarCarrito();
             cerrarCarrito();
-            queryClient.setQueryData<Pedido[]>(pedidosQueryKey, (prev = []) =>
-                prev.some((pedido) => pedido.id === nuevoPedido.id)
-                    ? prev
-                    : [nuevoPedido, ...prev]
-            );
             queryClient.invalidateQueries({
                 queryKey: ['pedidos-activos-mesa', restauranteId, numeroMesa],
             });
@@ -96,44 +166,17 @@ export const useCartaQR = ({
         },
     });
 
-    const solicitarCuentaMutation = useMutation({
-        mutationFn: async () => {
-            return solicitarCuentaMesaRequest(restauranteId, sesionMesaId);
-        },
-        onSuccess: (pedidosActualizados) => {
-            queryClient.setQueryData<Pedido[]>(pedidosQueryKey, pedidosActualizados);
-            toast.success('El camarero ya fue avisado. Gracias.');
-        },
-        onError: (err: unknown) => {
-            toast.error(extraerMensajeError(err, 'No se pudo avisar al camarero'));
-        },
-    });
+    const solicitarCuentaMutation = useSolicitarCuentaMesa(restauranteId, numeroMesa);
 
-    const pedidosMesa = pedidosQuery.data ?? [];
     const pedidosActivosMesa = seguimientoMesa.pedidosActivosMesa;
-    const pedidosCuenta = pedidosMesa.filter(
-        (pedido) => pedido.estado !== 'CANCELADO' && pedido.estado !== 'CERRADO'
-    );
-    const itemsCuenta = pedidosCuenta.flatMap((pedido) =>
-        pedido.detalles.map((detalle) => ({
-            ...detalle,
-            pedidoId: pedido.id,
-            subtotal: Number.isFinite(detalle.subtotal)
-                ? detalle.subtotal
-                : detalle.producto.precio * detalle.cantidad,
-        }))
-    );
-    const totalCuenta = itemsCuenta.reduce((total, item) => total + item.subtotal, 0);
 
     return {
         ...cartaPublica,
         pedidosActivosMesa,
-        itemsCuenta,
-        totalCuenta,
-        cuentaSolicitada: pedidosMesa.some((pedido) => pedido.cuentaSolicitada === true),
-        hayPedidoListo: pedidosActivosMesa.some(
-            (pedido) => pedido.estado === 'LISTO' || pedido.estado === 'ENTREGADO'
-        ),
+        itemsCuenta: seguimientoMesa.itemsCuenta,
+        totalCuenta: seguimientoMesa.totalCuenta,
+        cuentaSolicitada: seguimientoMesa.cuentaSolicitada,
+        hayPedidoListo: seguimientoMesa.hayPedidoListo,
         confirmarPedidoMutation,
         solicitarCuentaMutation,
     };

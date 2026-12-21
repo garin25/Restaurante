@@ -27,11 +27,24 @@ export interface PedidoSeguimientoMesa {
     id: number;
     estado: string;
     minutosDemoraEstimada?: number;
+    precioFinal?: number | null;
+    cuentaSolicitada?: boolean;
     detalles: Array<{
         id: number;
         cantidad: number;
         nombreProducto: string;
+        precioUnitario?: number | null;
+        subtotal?: number | null;
     }>;
+}
+
+export interface ItemCuentaMesa {
+    id: number;
+    pedidoId: number;
+    cantidad: number;
+    nombreProducto: string;
+    precioUnitario: number | null;
+    subtotal: number | null;
 }
 
 export interface SolicitudCuentaEfectivo {

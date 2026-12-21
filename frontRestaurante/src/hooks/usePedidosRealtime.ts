@@ -47,10 +47,14 @@ export const usePedidosRealtime = (
                             id: pedidoActualizado.id,
                             estado: pedidoActualizado.estado,
                             minutosDemoraEstimada: pedidoActualizado.minutosDemoraEstimada,
+                            precioFinal: pedidoActualizado.precioFinal,
+                            cuentaSolicitada: pedidoActualizado.cuentaSolicitada,
                             detalles: pedidoActualizado.detalles.map((detalle) => ({
                                 id: detalle.id,
                                 cantidad: detalle.cantidad,
                                 nombreProducto: detalle.producto.nombre,
+                                precioUnitario: detalle.producto.precio,
+                                subtotal: detalle.subtotal,
                             })),
                         };
                         queryClient.setQueryData<PedidoSeguimientoMesa[]>(queryKey, (prev = []) => {

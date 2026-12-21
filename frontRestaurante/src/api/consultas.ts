@@ -113,8 +113,8 @@ export const confirmarPedidoPublicoRequest = async (
 
 export const solicitarCuentaMesaRequest = async (
     restauranteId: string | undefined,
-    sesionMesaId: string,
-    endpoint = `/api/public/restaurantes/${restauranteId}/mesas/${encodeURIComponent(sesionMesaId)}/pedir-cuenta`
+    numeroMesa: number,
+    endpoint = `/api/public/restaurantes/${restauranteId}/mesas/numero/${numeroMesa}/pedir-cuenta`
 ) => {
     const response = await api.post<Pedido[]>(endpoint);
     return response.data;

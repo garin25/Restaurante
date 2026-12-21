@@ -5,9 +5,11 @@ import { useCarrito } from '../hooks/useCarrito';
 import {
     useCartaPublica,
     useCartaQR,
+    useSolicitarCuentaMesa,
     useSeguimientoPedidosPorMesa,
 } from '../hooks/useCartaQR';
 import type { CartaPublicaResponse } from '../interfaces/carta.interface';
+import type { ItemCuentaMesa } from '../interfaces/pedido.interface';
 import type { Producto } from '../interfaces/producto.interface';
 
 function obtenerOSesionMesaId(storageKey: string): string {
@@ -50,6 +52,7 @@ const obtenerEstiloIdentidadCarta = (carta: CartaPublicaResponse): EstiloIdentid
 interface CatalogoCartaProps {
     carta: CartaPublicaResponse;
     modoSoloLectura: boolean;
+    cuentaSolicitada?: boolean;
     cantidadDe?: (productoId: number) => number;
     agregarAlCarrito?: (producto: Producto) => void;
     quitarDelCarrito?: (productoId: number) => void;
@@ -58,6 +61,7 @@ interface CatalogoCartaProps {
 const CatalogoCarta = ({
     carta,
     modoSoloLectura,
+    cuentaSolicitada = false,
     cantidadDe,
     agregarAlCarrito,
     quitarDelCarrito,
@@ -148,9 +152,10 @@ const CatalogoCarta = ({
                                             </span>
                                             <button
                                                 type="button"
+                                                disabled={cuentaSolicitada}
                                                 aria-label={`Agregar una unidad de ${producto.nombre}`}
                                                 onClick={() => agregarAlCarrito?.(producto)}
-                                                className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-primario)] text-white transition-opacity hover:opacity-85"
+                                                className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-primario)] text-white transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50"
                                             >
                                                 <Plus className="h-4 w-4" />
                                             </button>
@@ -158,8 +163,9 @@ const CatalogoCarta = ({
                                     ) : (
                                         <button
                                             type="button"
+                                            disabled={cuentaSolicitada}
                                             onClick={() => agregarAlCarrito?.(producto)}
-                                            className="mt-auto min-h-10 w-full rounded-xl bg-[var(--color-primario)] px-4 py-2 text-sm font-bold text-white transition-opacity hover:opacity-85 active:scale-[0.98] sm:mt-0"
+                                            className="mt-auto min-h-10 w-full rounded-xl bg-[var(--color-primario)] px-4 py-2 text-sm font-bold text-white transition-opacity hover:opacity-85 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:mt-0"
                                         >
                                             + Agregar
                                         </button>
@@ -174,17 +180,101 @@ const CatalogoCarta = ({
     );
 };
 
+interface ResumenCuentaMesaProps {
+    itemsCuenta: ItemCuentaMesa[];
+    totalCuenta: number;
+    cuentaSolicitada: boolean;
+    hayPedidoListo: boolean;
+    solicitandoCuenta: boolean;
+    solicitarCuenta: () => void;
+}
+
+const ResumenCuentaMesa = ({
+    itemsCuenta,
+    totalCuenta,
+    cuentaSolicitada,
+    hayPedidoListo,
+    solicitandoCuenta,
+    solicitarCuenta,
+}: ResumenCuentaMesaProps) => (
+    <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <h3 className="font-extrabold text-slate-900">Tu Cuenta</h3>
+        {itemsCuenta.length > 0 ? (
+            <div className="divide-y divide-slate-100">
+                {itemsCuenta.map((item) => (
+                    <div key={`${item.pedidoId}-${item.id}`} className="flex justify-between gap-3 py-2 text-sm">
+                        <span className="text-slate-700">
+                            {item.cantidad} x {item.nombreProducto}
+                            <span className="block text-xs text-slate-400">
+                                Pedido #{item.pedidoId}
+                                {item.precioUnitario !== null
+                                    ? ` · $${item.precioUnitario.toFixed(2)} c/u`
+                                    : ''}
+                            </span>
+                        </span>
+                        <span className="whitespace-nowrap font-semibold text-[var(--color-primario)]">
+                            {item.subtotal !== null ? `$${item.subtotal.toFixed(2)}` : '—'}
+                        </span>
+                    </div>
+                ))}
+            </div>
+        ) : (
+            <p className="text-sm text-slate-500">No hay ítems en la cuenta de esta mesa.</p>
+        )}
+        <div className="flex items-center justify-between border-t border-slate-200 pt-3">
+            <span className="font-bold text-slate-700">Total a pagar</span>
+            <span className="text-xl font-black text-[var(--color-primario)]">
+                ${totalCuenta.toFixed(2)}
+            </span>
+        </div>
+        <button
+            type="button"
+            disabled={!hayPedidoListo || solicitandoCuenta || cuentaSolicitada || totalCuenta <= 0}
+            onClick={solicitarCuenta}
+            className="w-full rounded-xl bg-[var(--color-primario)] py-3 font-bold text-white transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+            {cuentaSolicitada
+                ? 'Cuenta solicitada'
+                : solicitandoCuenta
+                    ? 'Avisando al camarero...'
+                    : 'Pedir la cuenta (Efectivo)'}
+        </button>
+        {!hayPedidoListo && !cuentaSolicitada && (
+            <p className="text-center text-xs text-slate-500">
+                Podrás pedir la cuenta cuando tu pedido esté listo.
+            </p>
+        )}
+        {cuentaSolicitada && (
+            <p role="status" className="text-center text-sm font-semibold text-emerald-700">
+                El camarero ya fue avisado y se acercará a tu mesa.
+            </p>
+        )}
+    </div>
+);
+
 const SeguimientoPedidosMesa = ({
     restauranteId,
     numeroMesa,
+    sesionMesaId,
 }: {
     restauranteId: string | undefined;
     numeroMesa: number;
+    sesionMesaId: string;
 }) => {
-    const { pedidosActivosMesa, isLoading, isError } = useSeguimientoPedidosPorMesa(
+    const {
+        pedidosActivosMesa,
+        itemsCuenta,
+        totalCuenta,
+        cuentaSolicitada,
+        hayPedidoListo,
+        isLoading,
+        isError,
+    } = useSeguimientoPedidosPorMesa(
         restauranteId,
-        numeroMesa
+        numeroMesa,
+        sesionMesaId
     );
+    const solicitarCuentaMutation = useSolicitarCuentaMesa(restauranteId, numeroMesa);
 
     return (
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -231,6 +321,16 @@ const SeguimientoPedidosMesa = ({
                     );
                 })}
             </div>
+            {!isLoading && !isError && (
+                <ResumenCuentaMesa
+                    itemsCuenta={itemsCuenta}
+                    totalCuenta={totalCuenta}
+                    cuentaSolicitada={cuentaSolicitada}
+                    hayPedidoListo={hayPedidoListo}
+                    solicitandoCuenta={solicitarCuentaMutation.isPending}
+                    solicitarCuenta={() => solicitarCuentaMutation.mutate()}
+                />
+            )}
         </section>
     );
 };
@@ -240,6 +340,11 @@ const CartaQRSoloLectura = ({ restauranteId }: { restauranteId: string | undefin
     const mesaParam = searchParams.get('mesa');
     const mesaParsed = mesaParam !== null && /^\d+$/.test(mesaParam) ? Number(mesaParam) : undefined;
     const numeroMesa = mesaParsed && Number.isSafeInteger(mesaParsed) ? mesaParsed : undefined;
+    const [sesionMesaId] = useState(() =>
+        numeroMesa === undefined
+            ? ''
+            : obtenerOSesionMesaId(`carta_qr_sesion_${restauranteId ?? '0'}_mesa_${numeroMesa}`)
+    );
     const { carta, isLoading, isError } = useCartaPublica(restauranteId);
 
     if (isLoading) {
@@ -288,6 +393,7 @@ const CartaQRSoloLectura = ({ restauranteId }: { restauranteId: string | undefin
                     <SeguimientoPedidosMesa
                         restauranteId={restauranteId}
                         numeroMesa={numeroMesa}
+                        sesionMesaId={sesionMesaId}
                     />
                 )}
                 <CatalogoCarta carta={carta} modoSoloLectura />
@@ -431,59 +537,21 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
                                 );
                             })}
                         </div>
-                        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
-                            <h3 className="font-extrabold text-slate-900">Tu Cuenta</h3>
-                            <div className="divide-y divide-slate-100">
-                                {itemsCuenta.map((item) => (
-                                    <div key={`${item.pedidoId}-${item.id}`} className="py-2 flex justify-between gap-3 text-sm">
-                                        <span className="text-slate-700">
-                                            {item.cantidad} x {item.producto.nombre}
-                                            <span className="block text-xs text-slate-400">
-                                                Pedido #{item.pedidoId}
-                                            </span>
-                                        </span>
-                                        <span className="whitespace-nowrap font-semibold text-[var(--color-primario)]">
-                                            ${item.subtotal.toFixed(2)}
-                                        </span>
-                                    </div>
-                                ))}
-                            </div>
-                            <div className="border-t border-slate-200 pt-3 flex justify-between items-center">
-                                <span className="font-bold text-slate-700">Total a pagar</span>
-                                <span className="text-xl font-black text-[var(--color-primario)]">
-                                    ${totalCuenta.toFixed(2)}
-                                </span>
-                            </div>
-                            {hayPedidoListo ? (
-                                <button
-                                    type="button"
-                                    disabled={solicitarCuentaMutation.isPending || cuentaSolicitada || totalCuenta <= 0}
-                                    onClick={() => solicitarCuentaMutation.mutate()}
-                                    className="w-full rounded-xl bg-[var(--color-primario)] py-3 font-bold text-white transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                    {cuentaSolicitada
-                                        ? 'Cuenta solicitada'
-                                        : solicitarCuentaMutation.isPending
-                                            ? 'Avisando al camarero...'
-                                            : 'Pedir la cuenta (Efectivo)'}
-                                </button>
-                            ) : (
-                                <p className="text-xs text-slate-500 text-center">
-                                    Podrás pedir la cuenta cuando tu pedido esté listo.
-                                </p>
-                            )}
-                            {cuentaSolicitada && (
-                                <p role="status" className="text-sm text-emerald-700 font-semibold text-center">
-                                    El camarero ya fue avisado y se acercará a tu mesa.
-                                </p>
-                            )}
-                        </div>
+                        <ResumenCuentaMesa
+                            itemsCuenta={itemsCuenta}
+                            totalCuenta={totalCuenta}
+                            cuentaSolicitada={cuentaSolicitada}
+                            hayPedidoListo={hayPedidoListo}
+                            solicitandoCuenta={solicitarCuentaMutation.isPending}
+                            solicitarCuenta={() => solicitarCuentaMutation.mutate()}
+                        />
                     </section>
                 )}
 
                 <CatalogoCarta
                     carta={carta}
                     modoSoloLectura={false}
+                    cuentaSolicitada={cuentaSolicitada}
                     cantidadDe={cantidadDe}
                     agregarAlCarrito={agregarAlCarrito}
                     quitarDelCarrito={quitarDelCarrito}
@@ -502,8 +570,9 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
                         </div>
                         <button
                             type="button"
+                            disabled={cuentaSolicitada}
                             onClick={() => setMostrarCarrito(true)}
-                            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--color-primario)] px-3 text-sm font-bold text-white transition-opacity hover:opacity-85 sm:flex-none sm:px-5"
+                            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--color-primario)] px-3 text-sm font-bold text-white transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none sm:px-5"
                         >
                             <ShoppingBag className="h-5 w-5 shrink-0" />
                             <span>Ver Pedido ({totalItems}) · ${totalPrecio.toFixed(2)}</span>
@@ -567,8 +636,9 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
                                             </span>
                                             <button
                                                 type="button"
+                                                disabled={cuentaSolicitada}
                                                 onClick={() => actualizarCantidad(item.producto.id, 1)}
-                                                className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-700"
+                                                className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
                                             >
                                                 <Plus className="w-4 h-4" />
                                             </button>
@@ -594,9 +664,9 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
                             </div>
                             <button
                                 type="button"
-                                disabled={confirmarPedidoMutation.isPending}
+                                disabled={confirmarPedidoMutation.isPending || cuentaSolicitada}
                                 onClick={() => confirmarPedidoMutation.mutate()}
-                                className="w-full rounded-xl bg-[var(--color-primario)] py-3 font-bold text-white transition-opacity hover:opacity-85 disabled:opacity-50"
+                                className="w-full rounded-xl bg-[var(--color-primario)] py-3 font-bold text-white transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 {confirmarPedidoMutation.isPending
                                     ? 'Enviando pedido...'
