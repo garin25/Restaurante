@@ -120,6 +120,11 @@ export const solicitarCuentaMesaRequest = async (
     return response.data;
 };
 
+export const cerrarMesaRequest = async (numeroMesa: number) => {
+    const response = await api.post<Pedido[]>(`/api/rest/mesas/${numeroMesa}/cerrar`);
+    return response.data;
+};
+
 export const consultaPedidos = (restauranteId?: number | null) =>
     infiniteQueryOptions({
         queryKey: ['pedidos', restauranteId],

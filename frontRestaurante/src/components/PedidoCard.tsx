@@ -1,12 +1,41 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QrCode, ReceiptText, UtensilsCrossed, X } from 'lucide-react';
-import type { Pedido } from "../interfaces/pedido.interface"
+import type { Pedido, PedidoSeguimientoMesa } from "../interfaces/pedido.interface"
 import { api } from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { extraerMensajeError } from '../utils/errorMessage';
+import { cerrarMesaRequest, consultaPedidosActivosPorMesa } from '../api/consultas';
+
+const obtenerSubtotalDetalleMesa = (
+    detalle: PedidoSeguimientoMesa['detalles'][number]
+): number => {
+    if (typeof detalle.subtotal === 'number' && Number.isFinite(detalle.subtotal)) {
+        return detalle.subtotal;
+    }
+    if (typeof detalle.precioUnitario === 'number' && Number.isFinite(detalle.precioUnitario)) {
+        return detalle.precioUnitario * detalle.cantidad;
+    }
+    return 0;
+};
+
+const obtenerTotalPedidoMesa = (pedido: PedidoSeguimientoMesa): number => {
+    if (typeof pedido.precioFinal === 'number' && Number.isFinite(pedido.precioFinal)) {
+        return pedido.precioFinal;
+    }
+    return pedido.detalles.reduce((total, detalle) => total + obtenerSubtotalDetalleMesa(detalle), 0);
+};
+
+const obtenerPrecioUnitarioMesa = (
+    detalle: PedidoSeguimientoMesa['detalles'][number]
+): number => {
+    if (typeof detalle.precioUnitario === 'number' && Number.isFinite(detalle.precioUnitario)) {
+        return detalle.precioUnitario;
+    }
+    return detalle.cantidad > 0 ? obtenerSubtotalDetalleMesa(detalle) / detalle.cantidad : 0;
+};
 
 interface ProductoThumbnailProps {
     imagenUrl?: string | null;
@@ -51,6 +80,20 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
     const [mostrarCuenta, setMostrarCuenta] = useState(false);
     const [mostrarConfirmarCancelar, setMostrarConfirmarCancelar] = useState(false);
     const [qrGenerado, setQrGenerado] = useState(false);
+    const restauranteId = user?.restauranteId?.toString();
+    const consultaPedidosActivosMesa = consultaPedidosActivosPorMesa(
+        restauranteId,
+        pedido.numeroMesa ?? 0
+    );
+    const pedidosActivosMesaQuery = useQuery({
+        ...consultaPedidosActivosMesa,
+        enabled: mostrarCuenta && pedido.numeroMesa != null && !!restauranteId,
+    });
+    const pedidosActivosMesa = pedidosActivosMesaQuery.data ?? [];
+    const totalMesa = pedidosActivosMesa.reduce(
+        (total, pedidoActivo) => total + obtenerTotalPedidoMesa(pedidoActivo),
+        0
+    );
     /*const clase = pedido.estado === "PENDIENTE" ?  "bg-red-100" : pedido.estado === "EN_COCINA" ? "bg-yellow-100" : pedido.estado === "LISTO" ? "bg-green-100" : "bg-gray-100";*/
 
     const cocinarPedido = async () => {
@@ -116,14 +159,25 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
 
     const mutationCerrarPedido = useMutation({
         mutationFn: async () => {
+            if (pedido.numeroMesa != null) {
+                const pedidosCerrados = await cerrarMesaRequest(pedido.numeroMesa);
+                return { tipo: 'mesa' as const, pedidosCerrados };
+            }
             const response = await api.patch<Pedido>(`/api/rest/pedidos/${pedido.id}/cerrar`);
-            return response.data;
+            return { tipo: 'pedido' as const, pedidoCerrado: response.data };
         },
-        onSuccess: () => {
+        onSuccess: (resultado) => {
             setMostrarCuenta(false);
             setQrGenerado(false);
             queryClient.invalidateQueries({ queryKey: ['pedidos', user?.restauranteId] });
-            toast.success(`Pedido #${pedido.id} cobrado y cerrado`);
+            if (pedido.numeroMesa != null) {
+                queryClient.invalidateQueries({
+                    queryKey: ['pedidos-activos-mesa', restauranteId, pedido.numeroMesa],
+                });
+            }
+            toast.success(resultado.tipo === 'mesa'
+                ? `Mesa #${pedido.numeroMesa} cobrada y cerrada (${resultado.pedidosCerrados.length} pedidos)`
+                : `Pedido #${resultado.pedidoCerrado.id} cobrado y cerrado`);
         },
         onError: (error: unknown) => {
             toast.error(extraerMensajeError(error, 'No se pudo cerrar el pedido'));
@@ -157,7 +211,9 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
     const puedeGestionarPedido = puedeVerCuenta;
     const pedidoListo = pedido.estado === "LISTO" || pedido.estado === "ENTREGADO";
     const pedidoTerminal = pedido.estado === 'CANCELADO' || pedido.estado === 'CERRADO';
-    const puedeCerrarPedido = pedido.estado === 'LISTO';
+    const puedeCerrarPedido = pedido.numeroMesa != null
+        ? pedidoListo
+        : pedido.estado === 'LISTO';
     const puedeEnviarACocina = puedeGestionarPedido && pedido.estado === "PENDIENTE";
     const detallesCuenta = pedido.detalles.map((detalle) => {
         const subtotal = Number.isFinite(detalle.subtotal)
@@ -172,6 +228,12 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
         };
     });
     const totalCuenta = detallesCuenta.reduce((total, detalle) => total + detalle.subtotal, 0);
+    const totalCuentaModal = pedido.numeroMesa != null ? totalMesa : totalCuenta;
+    const puedeConfirmarCierreMesa = pedido.numeroMesa == null
+        || (!pedidosActivosMesaQuery.isLoading
+            && !pedidosActivosMesaQuery.isFetching
+            && !pedidosActivosMesaQuery.isError
+            && pedidosActivosMesa.length > 0);
     const formatoDinero = (monto: number) => `$${monto.toFixed(2)}`;
 
     return (
@@ -318,10 +380,18 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                         <header className="flex items-center justify-between p-5 border-b border-slate-200">
                             <div>
                                 <h2 id={`cuenta-pedido-${pedido.id}`} className="text-xl font-black text-slate-900">
-                                    Cuenta · Pedido #{pedido.id}
+                                    {pedido.numeroMesa != null
+                                        ? `Cuenta · Mesa #${pedido.numeroMesa}`
+                                        : `Cuenta · Pedido #${pedido.id}`}
                                 </h2>
                                 {pedido.numeroMesa != null && (
-                                    <p className="text-sm text-slate-500">Mesa #{pedido.numeroMesa}</p>
+                                    <p className="text-sm text-slate-500">
+                                        {pedidosActivosMesaQuery.isLoading
+                                            ? 'Cargando pedidos activos...'
+                                            : pedidosActivosMesaQuery.isError
+                                                ? 'No se pudo cargar el total de la mesa'
+                                                : `Incluye ${pedidosActivosMesa.length} pedidos activos`}
+                                    </p>
                                 )}
                             </div>
                             <button
@@ -335,7 +405,36 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                         </header>
                         <div className="p-5">
                             <div className="space-y-3">
-                                {detallesCuenta.map((detalle) => (
+                                {pedido.numeroMesa != null ? (
+                                    pedidosActivosMesaQuery.isLoading ? (
+                                        <p className="text-sm text-slate-500">Calculando la cuenta de la mesa...</p>
+                                    ) : pedidosActivosMesaQuery.isError ? (
+                                        <p role="alert" className="text-sm text-red-600">
+                                            No se pudo consultar la cuenta completa de esta mesa.
+                                        </p>
+                                    ) : pedidosActivosMesa.map((pedidoActivo) => (
+                                        <div key={pedidoActivo.id} className="space-y-2 border-b border-slate-100 pb-3 last:border-0">
+                                            <h3 className="text-sm font-bold text-slate-800">
+                                                Pedido #{pedidoActivo.id}
+                                            </h3>
+                                            {pedidoActivo.detalles.map((detalle) => (
+                                                <div key={detalle.id} className="flex justify-between gap-4 text-sm">
+                                                    <div>
+                                                        <p className="font-semibold text-slate-700">
+                                                            {detalle.cantidad} x {detalle.nombreProducto}
+                                                        </p>
+                                                        <p className="text-xs text-slate-500">
+                                                            Unitario: {formatoDinero(obtenerPrecioUnitarioMesa(detalle))}
+                                                        </p>
+                                                    </div>
+                                                    <span className="whitespace-nowrap font-semibold text-slate-800">
+                                                        {formatoDinero(obtenerSubtotalDetalleMesa(detalle))}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ))
+                                ) : detallesCuenta.map((detalle) => (
                                     <div key={detalle.id} className="flex justify-between gap-4 text-sm">
                                         <div>
                                             <p className="font-bold text-slate-800">
@@ -345,16 +444,20 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                                 Unitario: {formatoDinero(detalle.precioUnitario)}
                                             </p>
                                         </div>
-                                        <span className="font-semibold text-slate-800 whitespace-nowrap">
+                                        <span className="whitespace-nowrap font-semibold text-slate-800">
                                             {formatoDinero(detalle.subtotal)}
                                         </span>
                                     </div>
                                 ))}
                             </div>
                             <div className="mt-5 border-t-2 border-dashed border-slate-300 pt-4 flex justify-between items-center">
-                                <span className="font-bold text-slate-600">Total en efectivo</span>
+                                <span className="font-bold text-slate-600">
+                                    {pedido.numeroMesa != null
+                                        ? `Total mesa (${pedidosActivosMesa.length} pedidos)`
+                                        : 'Total en efectivo'}
+                                </span>
                                 <span className="text-2xl font-black text-slate-900">
-                                    {formatoDinero(totalCuenta)}
+                                    {formatoDinero(totalCuentaModal)}
                                 </span>
                             </div>
                             {puedeCerrarPedido && (
@@ -371,7 +474,7 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                         <div role="status" className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center">
                                             <p className="font-bold text-slate-800">Pago con QR próximamente</p>
                                             <p className="mt-1 text-sm text-slate-600">
-                                                Monto a cobrar: {formatoDinero(totalCuenta)}
+                                                Monto a cobrar: {formatoDinero(totalCuentaModal)}
                                             </p>
                                             <p className="mt-1 text-xs text-slate-500">
                                                 Integración con Mercado Pago pendiente.
@@ -394,13 +497,15 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                 {puedeCerrarPedido && (
                                     <button
                                         type="button"
-                                        disabled={mutationCerrarPedido.isPending}
+                                        disabled={mutationCerrarPedido.isPending || !puedeConfirmarCierreMesa}
                                         onClick={() => mutationCerrarPedido.mutate()}
                                         className="min-h-11 flex-1 rounded-xl bg-emerald-700 px-4 font-bold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
                                     >
                                         {mutationCerrarPedido.isPending
-                                            ? 'Cerrando pedido...'
-                                            : 'Confirmar cobro y cerrar pedido'}
+                                            ? pedido.numeroMesa != null ? 'Cerrando mesa...' : 'Cerrando pedido...'
+                                            : pedido.numeroMesa != null
+                                                ? 'Confirmar cobro y cerrar mesa'
+                                                : 'Confirmar cobro y cerrar pedido'}
                                     </button>
                                 )}
                             </div>

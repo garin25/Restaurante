@@ -40,6 +40,8 @@ public interface ServicioRestaurante {
 
     Pedido cerrarPedido(Long id, Long restauranteId);
 
+    List<Pedido> cerrarPedidosActivosPorMesa(Long restauranteId, Integer numeroMesa);
+
     Producto crearPlato(PlatoDTO plato, Restaurante restaurante);
 
     RecursosDTO getRecursos(Long restauranteId);

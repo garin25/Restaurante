@@ -1,7 +1,11 @@
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useInView } from 'react-intersection-observer'; // <-- EL SENSOR
-import type { Pedido, SolicitudCuentaEfectivo } from '../interfaces/pedido.interface';
+import type {
+    Pedido,
+    PedidoSeguimientoMesa,
+    SolicitudCuentaEfectivo,
+} from '../interfaces/pedido.interface';
 import FilterBar, { type FilterBarOption } from '../components/FilterBar';
 import PedidoCard from '../components/PedidoCard';
 import PedidoCardSkeleton from '../components/PedidoCardSkeleton';
@@ -12,13 +16,18 @@ import toast from 'react-hot-toast';
 import { consultaPedidos } from '../api/consultas';
 
 const obtenerClaveMesa = (sesionMesaId?: string | null, numeroMesa?: number | null) => {
-    if (sesionMesaId) return `sesion:${sesionMesaId}`;
     if (numeroMesa != null) return `mesa:${numeroMesa}`;
+    if (sesionMesaId) return `sesion:${sesionMesaId}`;
     return null;
 };
 
 const ESTADOS_CUENTA_CERRADA = new Set(['COBRADO', 'PAGADO', 'CERRADO', 'CANCELADO']);
 type FiltroPedidos = 'TODOS' | 'PENDIENTES' | 'CUENTA' | 'LISTOS';
+
+interface PaginaPedidos {
+    content: Pedido[];
+    last: boolean;
+}
 
 const Pedidos = () => {
     const { user } = useAuth();
@@ -28,6 +37,7 @@ const Pedidos = () => {
         () => new Set()
     );
     const alertasCuentaMostradas = useRef(new Set<string>());
+    const alertasCierreMesaMostradas = useRef(new Set<string>());
 
     // 1. Configuramos el "Sensor de Fondo"
     const { ref: sensorRef, inView } = useInView({
@@ -52,7 +62,8 @@ const Pedidos = () => {
 
     const baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080';
 
-    const pedidosCargados: Pedido[] = data?.pages.flatMap((page) => page.content) ?? [];
+    const pedidosCargados: Pedido[] = (data?.pages.flatMap((page) => page.content) ?? [])
+        .filter((pedido) => pedido.estado !== 'CERRADO');
     const tieneCuentaSolicitada = (pedido: Pedido) => {
         const claveMesa = obtenerClaveMesa(pedido.sesionMesaId, pedido.numeroMesa);
         return pedido.cuentaSolicitada === true
@@ -106,11 +117,11 @@ const Pedidos = () => {
                 stompClient.subscribe(`/topic/restaurante/${user.restauranteId}/pedidos`, (mensaje) => {
 
                     const pedidoActualizado: Pedido = JSON.parse(mensaje.body);
+                    const claveMesa = obtenerClaveMesa(
+                        pedidoActualizado.sesionMesaId,
+                        pedidoActualizado.numeroMesa
+                    );
                     if (ESTADOS_CUENTA_CERRADA.has(pedidoActualizado.estado)) {
-                        const claveMesa = obtenerClaveMesa(
-                            pedidoActualizado.sesionMesaId,
-                            pedidoActualizado.numeroMesa
-                        );
                         if (claveMesa) {
                             alertasCuentaMostradas.current.delete(claveMesa);
                             setMesasConCuentaSolicitada((prev) => {
@@ -121,19 +132,24 @@ const Pedidos = () => {
                             });
                         }
                     }
+                    if (pedidoActualizado.estado === 'PENDIENTE' && claveMesa) {
+                        alertasCierreMesaMostradas.current.delete(claveMesa);
+                    }
 
-                    const cacheInfinita = queryClient.getQueryData<any>(queryKeyActual);
-                    const todosLosPedidosCargados = cacheInfinita?.pages.flatMap((page: any) => page.content) || [];
-                    const pedidoAnterior = todosLosPedidosCargados.find((p: Pedido) => p.id === pedidoActualizado.id);
-                    const claveMesa = obtenerClaveMesa(
-                        pedidoActualizado.sesionMesaId,
-                        pedidoActualizado.numeroMesa
+                    const cacheInfinita = queryClient.getQueryData<InfiniteData<PaginaPedidos, number>>(
+                        queryKeyActual
                     );
+                    const todosLosPedidosCargados = cacheInfinita?.pages.flatMap((page) => page.content) ?? [];
+                    const pedidoAnterior = todosLosPedidosCargados.find((p: Pedido) => p.id === pedidoActualizado.id);
+                    const nuevaSolicitudCuenta = pedidoActualizado.cuentaSolicitada === true
+                        && !pedidoAnterior?.cuentaSolicitada;
+                    let notificarSolicitudCuenta = false;
 
                     if (pedidoActualizado.cuentaSolicitada && claveMesa) {
                         setMesasConCuentaSolicitada((prev) => new Set(prev).add(claveMesa));
-                        if (!pedidoAnterior?.cuentaSolicitada && !alertasCuentaMostradas.current.has(claveMesa)) {
+                        if (nuevaSolicitudCuenta && !alertasCuentaMostradas.current.has(claveMesa)) {
                             alertasCuentaMostradas.current.add(claveMesa);
+                            notificarSolicitudCuenta = true;
                             toast(
                                 `Mesa #${pedidoActualizado.numeroMesa ?? '—'} pide la cuenta en efectivo`,
                                 {
@@ -145,40 +161,93 @@ const Pedidos = () => {
                         }
                     }
 
-                    // --- LÓGICA DE NOTIFICACIONES ---
-                    const sonido = new Audio('./media/notification.mp3');
-                    sonido.play().catch(() => console.log("El navegador bloqueó el audio inicial"));
-
-                    if (!pedidoAnterior) {
-                        toast.success(`¡Nuevo pedido #${pedidoActualizado.id} recibido!`, { icon: '🔔' });
-                    } else if (pedidoAnterior.estado !== pedidoActualizado.estado) {
-                        const estadoLegible = pedidoActualizado.estado.replace('_', ' ');
-                        toast(`Pedido #${pedidoActualizado.id}: ${estadoLegible}`, {
-                            icon: '🔄',
-                            style: { borderRadius: '10px', background: '#333', color: '#fff' }
-                        });
-                    } else {
-                        // Se disparó porque el camarero editó los platos/cantidades del pedido
-                        toast(`¡Atención! Pedido #${pedidoActualizado.id} modificado`, {
-                            icon: '✏️',
-                            style: { borderRadius: '10px', background: '#b45309', color: '#fff' }
+                    let notificarCierreMesa = false;
+                    if (
+                        pedidoActualizado.estado === 'CERRADO'
+                        && claveMesa
+                        && !alertasCierreMesaMostradas.current.has(claveMesa)
+                    ) {
+                        alertasCierreMesaMostradas.current.add(claveMesa);
+                        notificarCierreMesa = true;
+                        toast(`Mesa #${pedidoActualizado.numeroMesa ?? '—'} cobrada y cerrada`, {
+                            icon: '✅',
+                            duration: 6000,
                         });
                     }
 
+                    if (pedidoActualizado.numeroMesa != null) {
+                        const queryKeyMesa = [
+                            'pedidos-activos-mesa',
+                            String(user.restauranteId),
+                            pedidoActualizado.numeroMesa,
+                        ];
+                        const pedidoSeguimiento: PedidoSeguimientoMesa = {
+                            id: pedidoActualizado.id,
+                            estado: pedidoActualizado.estado,
+                            minutosDemoraEstimada: pedidoActualizado.minutosDemoraEstimada,
+                            precioFinal: pedidoActualizado.precioFinal,
+                            cuentaSolicitada: pedidoActualizado.cuentaSolicitada,
+                            detalles: pedidoActualizado.detalles.map((detalle) => ({
+                                id: detalle.id,
+                                cantidad: detalle.cantidad,
+                                nombreProducto: detalle.producto.nombre,
+                                precioUnitario: detalle.producto.precio,
+                                subtotal: detalle.subtotal,
+                            })),
+                        };
+                        queryClient.setQueryData<PedidoSeguimientoMesa[]>(queryKeyMesa, (prev = []) => {
+                            if (
+                                pedidoActualizado.estado === 'CANCELADO'
+                                || pedidoActualizado.estado === 'CERRADO'
+                            ) {
+                                return prev.filter((pedido) => pedido.id !== pedidoActualizado.id);
+                            }
+                            const existe = prev.some((pedido) => pedido.id === pedidoActualizado.id);
+                            return existe
+                                ? prev.map((pedido) =>
+                                    pedido.id === pedidoActualizado.id ? pedidoSeguimiento : pedido
+                                )
+                                : [pedidoSeguimiento, ...prev];
+                        });
+                    }
+
+                    if (notificarSolicitudCuenta || notificarCierreMesa || (!nuevaSolicitudCuenta && pedidoActualizado.estado !== 'CERRADO')) {
+                        const sonido = new Audio('./media/notification.mp3');
+                        sonido.play().catch(() => console.log("El navegador bloqueó el audio inicial"));
+                    }
+
+                    if (!nuevaSolicitudCuenta && pedidoActualizado.estado !== 'CERRADO') {
+                        if (!pedidoAnterior) {
+                            toast.success(`¡Nuevo pedido #${pedidoActualizado.id} recibido!`, { icon: '🔔' });
+                        } else if (pedidoAnterior.estado !== pedidoActualizado.estado) {
+                            const estadoLegible = pedidoActualizado.estado.replace('_', ' ');
+                            toast(`Pedido #${pedidoActualizado.id}: ${estadoLegible}`, {
+                                icon: '🔄',
+                                style: { borderRadius: '10px', background: '#333', color: '#fff' }
+                            });
+                        } else {
+                            // Se disparó porque el camarero editó los platos/cantidades del pedido
+                            toast(`¡Atención! Pedido #${pedidoActualizado.id} modificado`, {
+                                icon: '✏️',
+                                style: { borderRadius: '10px', background: '#b45309', color: '#fff' }
+                            });
+                        }
+                    }
+
                     // --- ACTUALIZACIÓN DE LA CACHÉ INFINITA ---
-                    queryClient.setQueryData(queryKeyActual, (oldData: any) => {
+                    queryClient.setQueryData<InfiniteData<PaginaPedidos, number>>(queryKeyActual, (oldData) => {
                         if (!oldData) return oldData;
 
-                        const pedidoExisteEnCache = oldData.pages.some((page: any) =>
-                            page.content.some((p: Pedido) => p.id === pedidoActualizado.id)
+                        const pedidoExisteEnCache = oldData.pages.some((page) =>
+                            page.content.some((p) => p.id === pedidoActualizado.id)
                         );
 
                         if (pedidoExisteEnCache) {
                             return {
                                 ...oldData,
-                                pages: oldData.pages.map((page: any) => ({
+                                pages: oldData.pages.map((page) => ({
                                     ...page,
-                                    content: page.content.map((p: Pedido) =>
+                                    content: page.content.map((p) =>
                                         p.id === pedidoActualizado.id ? pedidoActualizado : p
                                     )
                                 }))

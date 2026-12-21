@@ -299,6 +299,29 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
         return pedidoActualizado;
     }
 
+    @Override
+    @Transactional
+    public List<Pedido> cerrarPedidosActivosPorMesa(Long restauranteId, Integer numeroMesa) {
+        List<Pedido> pedidosActivos = repositorioPedido.findPedidosActivosPorRestauranteYNumeroMesa(
+                restauranteId,
+                numeroMesa,
+                List.of(EstadoPedido.CANCELADO, EstadoPedido.CERRADO)
+        );
+        for (Pedido pedido : pedidosActivos) {
+            pedido.setEstado(EstadoPedido.CERRADO);
+            pedido.setCuentaSolicitada(false);
+        }
+
+        List<Pedido> pedidosCerrados = repositorioPedido.saveAll(pedidosActivos);
+        for (Pedido pedido : pedidosCerrados) {
+            messagingTemplate.convertAndSend(
+                    "/topic/restaurante/" + restauranteId + "/pedidos",
+                    pedido
+            );
+        }
+        return pedidosCerrados;
+    }
+
     public Pedido actualizarDemoraPedido(Long pedidoId, Long restauranteId, Integer minutosExtra) {
         if (minutosExtra == null || minutosExtra <= 0) {
             throw new IllegalArgumentException("Los minutos extra deben ser mayores a cero");

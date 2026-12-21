@@ -252,6 +252,18 @@ public class ControladorRestaurante {
         return ResponseEntity.ok(servicioRestaurante.cerrarPedido(id, restauranteId));
     }
 
+    @PostMapping("/mesas/{numeroMesa}/cerrar")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'CAMARERO')")
+    public ResponseEntity<List<Pedido>> cerrarMesa(
+            @PathVariable Integer numeroMesa,
+            Authentication authentication) {
+        if (numeroMesa < 1) {
+            return ResponseEntity.badRequest().build();
+        }
+        Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
+        return ResponseEntity.ok(servicioRestaurante.cerrarPedidosActivosPorMesa(restauranteId, numeroMesa));
+    }
+
     @GetMapping("/pedido/{id}")
     public ResponseEntity<?> getPedidoPorId(@PathVariable Long id, Authentication authentication) {
         Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();

@@ -175,6 +175,35 @@ class ServicioRestauranteTest {
     }
 
     @Test
+    void cerrarPedidosActivosPorMesa_cierraYNotificaTodosLosPedidosActivos() {
+        Pedido pendiente = new Pedido();
+        pendiente.setId(21L);
+        pendiente.setNumeroMesa(4);
+        pendiente.setEstado(EstadoPedido.PENDIENTE);
+        Pedido listo = new Pedido();
+        listo.setId(22L);
+        listo.setNumeroMesa(4);
+        listo.setEstado(EstadoPedido.LISTO);
+        listo.setCuentaSolicitada(true);
+        List<Pedido> pedidosActivos = List.of(pendiente, listo);
+        when(repositorioPedido.findPedidosActivosPorRestauranteYNumeroMesa(
+                1L,
+                4,
+                List.of(EstadoPedido.CANCELADO, EstadoPedido.CERRADO)
+        )).thenReturn(pedidosActivos);
+        when(repositorioPedido.saveAll(pedidosActivos)).thenReturn(pedidosActivos);
+
+        List<Pedido> cerrados = servicioRestaurante.cerrarPedidosActivosPorMesa(1L, 4);
+
+        assertEquals(pedidosActivos, cerrados);
+        assertTrue(cerrados.stream().allMatch(pedido -> pedido.getEstado() == EstadoPedido.CERRADO));
+        assertTrue(cerrados.stream().noneMatch(Pedido::isCuentaSolicitada));
+        verify(messagingTemplate).convertAndSend("/topic/restaurante/1/pedidos", pendiente);
+        verify(messagingTemplate).convertAndSend("/topic/restaurante/1/pedidos", listo);
+        verifyNoMoreInteractions(messagingTemplate);
+    }
+
+    @Test
     void getPlatos_devuelveSoloProductosConStockEnElRestaurante() {
         Producto disponible = new Producto();
         Producto agotado = new Producto();
