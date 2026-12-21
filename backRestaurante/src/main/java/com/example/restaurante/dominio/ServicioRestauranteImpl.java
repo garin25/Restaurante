@@ -219,6 +219,38 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
     }
 
     @Override
+    @Transactional
+    public List<Pedido> solicitarCuentaPorNumeroMesa(Long restauranteId, Integer numeroMesa) {
+        List<Pedido> pedidosActivos = repositorioPedido.findPedidosActivosPorRestauranteYNumeroMesa(
+                restauranteId,
+                numeroMesa,
+                List.of(EstadoPedido.CANCELADO, EstadoPedido.CERRADO)
+        );
+
+        List<Pedido> pedidosParaGuardar = new ArrayList<>();
+        for (Pedido pedido : pedidosActivos) {
+            if (!pedido.isCuentaSolicitada()) {
+                pedido.setCuentaSolicitada(true);
+                pedidosParaGuardar.add(pedido);
+            }
+        }
+
+        List<Pedido> pedidosActualizados = repositorioPedido.saveAll(pedidosParaGuardar);
+        for (Pedido pedido : pedidosActualizados) {
+            messagingTemplate.convertAndSend(
+                    "/topic/restaurante/" + restauranteId + "/pedidos",
+                    pedido
+            );
+        }
+
+        Map<Long, Pedido> actualizadosPorId = pedidosActualizados.stream()
+                .collect(Collectors.toMap(Pedido::getId, Function.identity()));
+        return pedidosActivos.stream()
+                .map(pedido -> actualizadosPorId.getOrDefault(pedido.getId(), pedido))
+                .toList();
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<Pedido> obtenerPedidosActivosPorMesa(Long restauranteId, Integer numeroMesa) {
         return repositorioPedido.findPedidosActivosPorRestauranteYNumeroMesa(

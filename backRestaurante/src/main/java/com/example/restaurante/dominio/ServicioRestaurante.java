@@ -32,6 +32,8 @@ public interface ServicioRestaurante {
 
     List<Pedido> solicitarCuentaPorSesionMesa(Long restauranteId, String sesionMesaId);
 
+    List<Pedido> solicitarCuentaPorNumeroMesa(Long restauranteId, Integer numeroMesa);
+
     List<Pedido> obtenerPedidosActivosPorMesa(Long restauranteId, Integer numeroMesa);
 
     Pedido cancelarPedido(Long id, Long restauranteId);

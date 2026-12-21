@@ -113,6 +113,36 @@ class ServicioRestauranteTest {
     }
 
     @Test
+    void solicitarCuentaPorNumeroMesa_marcaTodosLosPedidosActivosYNotifica() {
+        Pedido pendiente = new Pedido();
+        pendiente.setId(11L);
+        pendiente.setEstado(EstadoPedido.PENDIENTE);
+        Pedido listo = new Pedido();
+        listo.setId(12L);
+        listo.setEstado(EstadoPedido.LISTO);
+        Pedido yaSolicitado = new Pedido();
+        yaSolicitado.setId(13L);
+        yaSolicitado.setEstado(EstadoPedido.EN_COCINA);
+        yaSolicitado.setCuentaSolicitada(true);
+        List<Pedido> pedidosActivos = List.of(pendiente, listo, yaSolicitado);
+        when(repositorioPedido.findPedidosActivosPorRestauranteYNumeroMesa(
+                1L,
+                4,
+                List.of(EstadoPedido.CANCELADO, EstadoPedido.CERRADO)
+        )).thenReturn(pedidosActivos);
+        when(repositorioPedido.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        List<Pedido> resultado = servicioRestaurante.solicitarCuentaPorNumeroMesa(1L, 4);
+
+        assertEquals(pedidosActivos, resultado);
+        assertTrue(resultado.stream().allMatch(Pedido::isCuentaSolicitada));
+        verify(repositorioPedido).saveAll(List.of(pendiente, listo));
+        verify(messagingTemplate).convertAndSend("/topic/restaurante/1/pedidos", pendiente);
+        verify(messagingTemplate).convertAndSend("/topic/restaurante/1/pedidos", listo);
+        verifyNoMoreInteractions(messagingTemplate);
+    }
+
+    @Test
     void cancelarPedido_pendienteDevuelveStockYNotificaCambio() {
         Pedido pedido = new Pedido();
         pedido.setId(5L);

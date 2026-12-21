@@ -9,6 +9,8 @@ public record PedidoMesaActivaResponse(
         Long id,
         EstadoPedido estado,
         Integer minutosDemoraEstimada,
+        Double precioFinal,
+        boolean cuentaSolicitada,
         List<Detalle> detalles
 ) {
     public static PedidoMesaActivaResponse desde(Pedido pedido) {
@@ -16,15 +18,25 @@ public record PedidoMesaActivaResponse(
                 pedido.getId(),
                 pedido.getEstado(),
                 pedido.getMinutosDemoraEstimada(),
+                pedido.getPrecioFinal(),
+                pedido.isCuentaSolicitada(),
                 pedido.getDetalles().stream()
                         .map(detalle -> new Detalle(
                                 detalle.getId(),
                                 detalle.getCantidad(),
-                                detalle.getProducto().getNombre()
+                                detalle.getProducto().getNombre(),
+                                detalle.getProducto().getPrecio(),
+                                detalle.getSubtotal()
                         ))
                         .toList()
         );
     }
 
-    public record Detalle(Long id, Byte cantidad, String nombreProducto) {}
+    public record Detalle(
+            Long id,
+            Byte cantidad,
+            String nombreProducto,
+            Double precioUnitario,
+            Double subtotal
+    ) {}
 }

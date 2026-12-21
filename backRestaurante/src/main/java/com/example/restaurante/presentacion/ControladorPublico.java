@@ -142,4 +142,16 @@ public class ControladorPublico {
                 servicioRestaurante.solicitarCuentaPorSesionMesa(restauranteId, sesionMesaId)
         );
     }
+
+    @PostMapping("/mesas/numero/{numeroMesa}/pedir-cuenta")
+    public ResponseEntity<List<Pedido>> pedirCuentaPorMesa(
+            @PathVariable Long restauranteId,
+            @PathVariable Integer numeroMesa) {
+        if (numeroMesa < 1) {
+            return ResponseEntity.badRequest().build();
+        }
+        return ResponseEntity.ok(
+                servicioRestaurante.solicitarCuentaPorNumeroMesa(restauranteId, numeroMesa)
+        );
+    }
 }
