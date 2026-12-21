@@ -23,6 +23,7 @@ const Platos = () => {
     const [mostrarFormularioPlato, setMostrarFormularioPlato] = useState(false);
     const [productoAEliminar, setProductoAEliminar] = useState<Producto | null>(null);
     const [mostrarPedido, setMostrarPedido] = useState(false);
+    const [numeroMesa, setNumeroMesa] = useState('1');
     const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('TODAS');
     const [searchParams] = useSearchParams();
 
@@ -76,6 +77,7 @@ const Platos = () => {
         mutationFn: async () => {
             const response = await api.post('/api/rest/pedido', {
                 productoCantidad: idPlatosSeleccionados,
+                numeroMesa: Number(numeroMesa),
             });
             return response.data;
         },
@@ -123,6 +125,7 @@ const Platos = () => {
         (total, item) => total + precioDe(item.idProducto) * item.cantidad,
         0
     );
+    const numeroMesaValido = /^\d+$/.test(numeroMesa) && Number(numeroMesa) >= 1;
 
     const gruposPorCategoria = agruparProductosPorCategoria(data);
     const gruposFiltrados = categoriaSeleccionada === 'TODAS'
@@ -303,6 +306,20 @@ const Platos = () => {
                             </button>
                         </div>
 
+                        <label className="mt-4 block text-sm font-semibold text-slate-700" htmlFor="numero-mesa-pedido">
+                            Número de mesa
+                            <input
+                                id="numero-mesa-pedido"
+                                type="number"
+                                min="1"
+                                step="1"
+                                required
+                                value={numeroMesa}
+                                onChange={(event) => setNumeroMesa(event.target.value)}
+                                className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3 text-base text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                            />
+                        </label>
+
                         <div className="flex-1 space-y-3 overflow-y-auto py-4">
                             {idPlatosSeleccionados.map((item) => (
                                 <div
@@ -345,7 +362,7 @@ const Platos = () => {
                             </div>
                             <button
                                 type="button"
-                                disabled={mutationConfirmarPedido.isPending}
+                                disabled={mutationConfirmarPedido.isPending || !numeroMesaValido}
                                 onClick={() => mutationConfirmarPedido.mutate()}
                                 className="min-h-12 w-full rounded-xl bg-blue-600 px-4 font-bold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300"
                             >

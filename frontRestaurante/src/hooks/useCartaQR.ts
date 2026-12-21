@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
     consultaCartaPublica,
+    consultaPedidosActivosPorMesa,
     consultaPedidosMesa,
     confirmarPedidoPublicoRequest,
     solicitarCuentaMesaRequest,
@@ -30,6 +31,21 @@ export const useCartaPublica = (restauranteId: string | undefined) => {
     };
 };
 
+export const useSeguimientoPedidosPorMesa = (
+    restauranteId: string | undefined,
+    numeroMesa: number,
+    sesionMesaId?: string
+) => {
+    const pedidosQuery = useQuery(consultaPedidosActivosPorMesa(restauranteId, numeroMesa));
+    usePedidosRealtime(restauranteId, sesionMesaId ?? '', numeroMesa);
+
+    return {
+        pedidosActivosMesa: pedidosQuery.data ?? [],
+        isLoading: pedidosQuery.isLoading,
+        isError: pedidosQuery.isError,
+    };
+};
+
 export const useCartaQR = ({
     restauranteId,
     numeroMesa,
@@ -42,9 +58,12 @@ export const useCartaQR = ({
     const pedidosQueryKey = ['pedidos-mesa', restauranteId, sesionMesaId];
 
     const cartaPublica = useCartaPublica(restauranteId);
+    const seguimientoMesa = useSeguimientoPedidosPorMesa(
+        restauranteId,
+        numeroMesa,
+        sesionMesaId
+    );
     const pedidosQuery = useQuery(consultaPedidosMesa(restauranteId, sesionMesaId));
-
-    usePedidosRealtime(restauranteId, sesionMesaId);
 
     const confirmarPedidoMutation = useMutation({
         mutationFn: async () => {
@@ -67,6 +86,9 @@ export const useCartaQR = ({
                     ? prev
                     : [nuevoPedido, ...prev]
             );
+            queryClient.invalidateQueries({
+                queryKey: ['pedidos-activos-mesa', restauranteId, numeroMesa],
+            });
             toast.success(`¡Pedido #${nuevoPedido.id} enviado a la cocina!`);
         },
         onError: (err: unknown) => {
@@ -88,8 +110,11 @@ export const useCartaQR = ({
     });
 
     const pedidosMesa = pedidosQuery.data ?? [];
-    const pedidosActivosMesa = pedidosMesa.filter((pedido) => pedido.estado !== 'CANCELADO');
-    const itemsCuenta = pedidosActivosMesa.flatMap((pedido) =>
+    const pedidosActivosMesa = seguimientoMesa.pedidosActivosMesa;
+    const pedidosCuenta = pedidosMesa.filter(
+        (pedido) => pedido.estado !== 'CANCELADO' && pedido.estado !== 'CERRADO'
+    );
+    const itemsCuenta = pedidosCuenta.flatMap((pedido) =>
         pedido.detalles.map((detalle) => ({
             ...detalle,
             pedidoId: pedido.id,

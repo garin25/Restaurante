@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ReceiptText, UtensilsCrossed, X } from 'lucide-react';
+import { QrCode, ReceiptText, UtensilsCrossed, X } from 'lucide-react';
 import type { Pedido } from "../interfaces/pedido.interface"
 import { api } from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
@@ -49,6 +49,8 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [mostrarCuenta, setMostrarCuenta] = useState(false);
+    const [mostrarConfirmarCancelar, setMostrarConfirmarCancelar] = useState(false);
+    const [qrGenerado, setQrGenerado] = useState(false);
     /*const clase = pedido.estado === "PENDIENTE" ?  "bg-red-100" : pedido.estado === "EN_COCINA" ? "bg-yellow-100" : pedido.estado === "LISTO" ? "bg-green-100" : "bg-gray-100";*/
 
     const cocinarPedido = async () => {
@@ -97,6 +99,37 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
         },
     });
 
+    const mutationCancelarPedido = useMutation({
+        mutationFn: async () => {
+            const response = await api.patch<Pedido>(`/api/rest/pedidos/${pedido.id}/cancelar`);
+            return response.data;
+        },
+        onSuccess: () => {
+            setMostrarConfirmarCancelar(false);
+            queryClient.invalidateQueries({ queryKey: ['pedidos', user?.restauranteId] });
+            toast.success(`Pedido #${pedido.id} cancelado`);
+        },
+        onError: (error: unknown) => {
+            toast.error(extraerMensajeError(error, 'No se pudo cancelar el pedido'));
+        },
+    });
+
+    const mutationCerrarPedido = useMutation({
+        mutationFn: async () => {
+            const response = await api.patch<Pedido>(`/api/rest/pedidos/${pedido.id}/cerrar`);
+            return response.data;
+        },
+        onSuccess: () => {
+            setMostrarCuenta(false);
+            setQrGenerado(false);
+            queryClient.invalidateQueries({ queryKey: ['pedidos', user?.restauranteId] });
+            toast.success(`Pedido #${pedido.id} cobrado y cerrado`);
+        },
+        onError: (error: unknown) => {
+            toast.error(extraerMensajeError(error, 'No se pudo cerrar el pedido'));
+        },
+    });
+
     const handleEditarPedido = (idPedido: number) => {
         navigate(`/pedido/${idPedido}`);
     };
@@ -118,9 +151,13 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
         .map((parte) => parte.charAt(0).toUpperCase() + parte.slice(1))
         .join(' ');
     const puedeVerCuenta =
-        user?.rolPrincipal === "ROLE_ADMIN" || user?.rolPrincipal === "ROLE_CAMARERO";
+        user?.rolPrincipal === "ROLE_ADMIN"
+        || user?.rolPrincipal === "ROLE_GERENTE"
+        || user?.rolPrincipal === "ROLE_CAMARERO";
     const puedeGestionarPedido = puedeVerCuenta;
     const pedidoListo = pedido.estado === "LISTO" || pedido.estado === "ENTREGADO";
+    const pedidoTerminal = pedido.estado === 'CANCELADO' || pedido.estado === 'CERRADO';
+    const puedeCerrarPedido = pedido.estado === 'LISTO';
     const puedeEnviarACocina = puedeGestionarPedido && pedido.estado === "PENDIENTE";
     const detallesCuenta = pedido.detalles.map((detalle) => {
         const subtotal = Number.isFinite(detalle.subtotal)
@@ -195,14 +232,17 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                         {puedeVerCuenta && pedidoListo && (
                             <button
                                 type="button"
-                                onClick={() => setMostrarCuenta(true)}
+                                onClick={() => {
+                                    setQrGenerado(false);
+                                    setMostrarCuenta(true);
+                                }}
                                 className={`h-11 flex-1 whitespace-nowrap rounded-xl px-3 text-sm font-bold md:font-semibold shadow-sm transition-colors flex items-center justify-center gap-1.5 ${pidioCuenta
                                         ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
                                         : 'bg-slate-900 text-white hover:bg-slate-800'
                                     }`}
                             >
                                 <ReceiptText className="h-4 w-4 shrink-0" />
-                                {pidioCuenta ? 'Cobrar Cuenta' : 'Ver Cuenta'}
+                                Cobrar / Cerrar
                             </button>
                         )}
                         {puedeEnviarACocina && (
@@ -220,6 +260,18 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                             onClick={() => handleEditarPedido(pedido.id)}
                         >
                             Editar
+                        </button>
+                    </div>
+                )}
+
+                {puedeGestionarPedido && !pedidoTerminal && (
+                    <div className="mt-2 flex justify-end">
+                        <button
+                            type="button"
+                            onClick={() => setMostrarConfirmarCancelar(true)}
+                            className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700"
+                        >
+                            Cancelar pedido
                         </button>
                     </div>
                 )}
@@ -305,16 +357,96 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                     {formatoDinero(totalCuenta)}
                                 </span>
                             </div>
+                            {puedeCerrarPedido && (
+                                <div className="mt-4 space-y-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => setQrGenerado(true)}
+                                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+                                    >
+                                        <QrCode className="h-4 w-4" />
+                                        Generar QR
+                                    </button>
+                                    {qrGenerado && (
+                                        <div role="status" className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center">
+                                            <p className="font-bold text-slate-800">Pago con QR próximamente</p>
+                                            <p className="mt-1 text-sm text-slate-600">
+                                                Monto a cobrar: {formatoDinero(totalCuenta)}
+                                            </p>
+                                            <p className="mt-1 text-xs text-slate-500">
+                                                Integración con Mercado Pago pendiente.
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </div>
                         <footer className="bg-slate-50 p-4 border-t border-slate-100">
+                            <div className="flex flex-col gap-2 sm:flex-row">
+                                <button
+                                    type="button"
+                                    disabled={mutationCerrarPedido.isPending}
+                                    onClick={() => setMostrarCuenta(false)}
+                                    className="min-h-11 flex-1 rounded-xl border border-slate-200 px-4 font-semibold text-slate-700 transition-colors hover:bg-white disabled:opacity-50"
+                                >
+                                    Volver
+                                </button>
+                                {puedeCerrarPedido && (
+                                    <button
+                                        type="button"
+                                        disabled={mutationCerrarPedido.isPending}
+                                        onClick={() => mutationCerrarPedido.mutate()}
+                                        className="min-h-11 flex-1 rounded-xl bg-emerald-700 px-4 font-bold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                        {mutationCerrarPedido.isPending
+                                            ? 'Cerrando pedido...'
+                                            : 'Confirmar cobro y cerrar pedido'}
+                                    </button>
+                                )}
+                            </div>
+                        </footer>
+                    </section>
+                </div>
+            )}
+
+            {mostrarConfirmarCancelar && (
+                <div
+                    className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4"
+                    onClick={() => {
+                        if (!mutationCancelarPedido.isPending) setMostrarConfirmarCancelar(false);
+                    }}
+                >
+                    <section
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby={`cancelar-pedido-${pedido.id}`}
+                        className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <h2 id={`cancelar-pedido-${pedido.id}`} className="text-lg font-extrabold text-slate-900">
+                            Cancelar pedido #{pedido.id}
+                        </h2>
+                        <p className="mt-2 text-sm text-slate-600">
+                            ¿Confirmás la cancelación? La mesa quedará libre cuando no tenga otros pedidos activos.
+                        </p>
+                        <div className="mt-5 flex gap-2">
                             <button
                                 type="button"
-                                onClick={() => setMostrarCuenta(false)}
-                                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-xl transition-colors"
+                                disabled={mutationCancelarPedido.isPending}
+                                onClick={() => setMostrarConfirmarCancelar(false)}
+                                className="min-h-11 flex-1 rounded-xl border border-slate-200 px-3 font-semibold text-slate-700 disabled:opacity-50"
                             >
-                                Cerrar cuenta
+                                Volver
                             </button>
-                        </footer>
+                            <button
+                                type="button"
+                                disabled={mutationCancelarPedido.isPending}
+                                onClick={() => mutationCancelarPedido.mutate()}
+                                className="min-h-11 flex-1 rounded-xl bg-red-700 px-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {mutationCancelarPedido.isPending ? 'Cancelando...' : 'Confirmar cancelación'}
+                            </button>
+                        </div>
                     </section>
                 </div>
             )}

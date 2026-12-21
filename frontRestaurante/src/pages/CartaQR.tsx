@@ -2,12 +2,16 @@ import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Minus, Plus, ShoppingBag, UtensilsCrossed, X } from 'lucide-react';
 import { useCarrito } from '../hooks/useCarrito';
-import { useCartaPublica, useCartaQR } from '../hooks/useCartaQR';
+import {
+    useCartaPublica,
+    useCartaQR,
+    useSeguimientoPedidosPorMesa,
+} from '../hooks/useCartaQR';
 import type { CartaPublicaResponse } from '../interfaces/carta.interface';
 import type { Producto } from '../interfaces/producto.interface';
 
 function obtenerOSesionMesaId(storageKey: string): string {
-    const existente = sessionStorage.getItem(storageKey);
+    const existente = localStorage.getItem(storageKey);
     if (existente) return existente;
 
     const nuevoId =
@@ -15,7 +19,7 @@ function obtenerOSesionMesaId(storageKey: string): string {
             ? crypto.randomUUID()
             : `mesa-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
-    sessionStorage.setItem(storageKey, nuevoId);
+    localStorage.setItem(storageKey, nuevoId);
     return nuevoId;
 }
 
@@ -153,7 +157,72 @@ const CatalogoCarta = ({
     );
 };
 
+const SeguimientoPedidosMesa = ({
+    restauranteId,
+    numeroMesa,
+}: {
+    restauranteId: string | undefined;
+    numeroMesa: number;
+}) => {
+    const { pedidosActivosMesa, isLoading, isError } = useSeguimientoPedidosPorMesa(
+        restauranteId,
+        numeroMesa
+    );
+
+    return (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-700">
+                Seguimiento de pedidos · Mesa #{numeroMesa}
+            </h2>
+            {isLoading && <p className="text-sm text-slate-500">Consultando pedidos activos...</p>}
+            {isError && (
+                <p role="alert" className="text-sm text-red-600">
+                    No pudimos consultar los pedidos de esta mesa.
+                </p>
+            )}
+            {!isLoading && !isError && pedidosActivosMesa.length === 0 && (
+                <p className="text-sm text-slate-500">No hay pedidos activos en esta mesa.</p>
+            )}
+            <div className="space-y-2">
+                {pedidosActivosMesa.map((pedido) => {
+                    const badge = ESTADOS_COMENSAL[pedido.estado] ?? {
+                        label: pedido.estado,
+                        clase: 'bg-slate-200 text-slate-700',
+                    };
+                    return (
+                        <article
+                            key={pedido.id}
+                            className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 p-3"
+                        >
+                            <div>
+                                <h3 className="text-sm font-bold text-slate-800">Pedido #{pedido.id}</h3>
+                                <p className="mt-1 text-xs text-slate-500">
+                                    {pedido.detalles
+                                        .map((detalle) => `${detalle.cantidad}x ${detalle.nombreProducto}`)
+                                        .join(', ')}
+                                </p>
+                                {(pedido.estado === 'PENDIENTE' || pedido.estado === 'EN_COCINA') && (
+                                    <p className="mt-1 text-xs font-semibold text-amber-700">
+                                        Demora estimada: ~{pedido.minutosDemoraEstimada ?? 15} min
+                                    </p>
+                                )}
+                            </div>
+                            <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${badge.clase}`}>
+                                {badge.label}
+                            </span>
+                        </article>
+                    );
+                })}
+            </div>
+        </section>
+    );
+};
+
 const CartaQRSoloLectura = ({ restauranteId }: { restauranteId: string | undefined }) => {
+    const [searchParams] = useSearchParams();
+    const mesaParam = searchParams.get('mesa');
+    const mesaParsed = mesaParam !== null && /^\d+$/.test(mesaParam) ? Number(mesaParam) : undefined;
+    const numeroMesa = mesaParsed && Number.isSafeInteger(mesaParsed) ? mesaParsed : undefined;
     const { carta, isLoading, isError } = useCartaPublica(restauranteId);
 
     if (isLoading) {
@@ -191,6 +260,12 @@ const CartaQRSoloLectura = ({ restauranteId }: { restauranteId: string | undefin
                 <p className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-900">
                     Consultá nuestra carta y llamá al camarero para hacer tu pedido.
                 </p>
+                {numeroMesa !== undefined && (
+                    <SeguimientoPedidosMesa
+                        restauranteId={restauranteId}
+                        numeroMesa={numeroMesa}
+                    />
+                )}
                 <CatalogoCarta carta={carta} modoSoloLectura />
             </main>
         </div>
@@ -305,7 +380,7 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
                                             </p>
                                             <p className="text-xs text-slate-500">
                                                 {pedido.detalles
-                                                    .map((d) => `${d.cantidad}x ${d.producto.nombre}`)
+                                                    .map((detalle) => `${detalle.cantidad}x ${detalle.nombreProducto}`)
                                                     .join(', ')}
                                             </p>
                                             {(pedido.estado === 'PENDIENTE' || pedido.estado === 'EN_COCINA') && (

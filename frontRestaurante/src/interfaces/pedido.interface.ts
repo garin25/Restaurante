@@ -23,6 +23,17 @@ export interface Pedido {
     };
 }
 
+export interface PedidoSeguimientoMesa {
+    id: number;
+    estado: string;
+    minutosDemoraEstimada?: number;
+    detalles: Array<{
+        id: number;
+        cantidad: number;
+        nombreProducto: string;
+    }>;
+}
+
 export interface SolicitudCuentaEfectivo {
     tipo: 'SOLICITUD_CUENTA_EFECTIVO';
     restauranteId: number;

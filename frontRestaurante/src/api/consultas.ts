@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { api } from './axiosConfig';
-import type { Pedido } from '../interfaces/pedido.interface';
+import type { Pedido, PedidoSeguimientoMesa } from '../interfaces/pedido.interface';
 import type { Producto } from '../interfaces/producto.interface';
 import type { RecursosResponse } from '../interfaces/ingrediente.interface';
 import type { MetricasRestaurante } from '../interfaces/metricas.interface';
@@ -48,6 +48,20 @@ export const consultaPedidosMesa = (
         enabled: !!restauranteId && !!sesionMesaId,
         queryFn: async () => {
             const response = await api.get<Pedido[]>(endpoint);
+            return response.data;
+        },
+    });
+
+export const consultaPedidosActivosPorMesa = (
+    restauranteId: string | undefined,
+    numeroMesa: number,
+    endpoint = `/api/public/restaurantes/${restauranteId}/mesas/${numeroMesa}/pedidos-activos`
+) =>
+    queryOptions({
+        queryKey: ['pedidos-activos-mesa', restauranteId, numeroMesa],
+        enabled: !!restauranteId && Number.isInteger(numeroMesa) && numeroMesa > 0,
+        queryFn: async () => {
+            const response = await api.get<PedidoSeguimientoMesa[]>(endpoint);
             return response.data;
         },
     });

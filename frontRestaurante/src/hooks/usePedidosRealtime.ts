@@ -3,7 +3,7 @@ import { Client } from '@stomp/stompjs';
 import { useQueryClient } from '@tanstack/react-query';
 import SockJS from 'sockjs-client';
 import toast from 'react-hot-toast';
-import type { Pedido } from '../interfaces/pedido.interface';
+import type { Pedido, PedidoSeguimientoMesa } from '../interfaces/pedido.interface';
 
 const ESTADOS_COMENSAL: Record<string, { label: string }> = {
     PENDIENTE: { label: 'Recibido' },
@@ -14,32 +14,82 @@ const ESTADOS_COMENSAL: Record<string, { label: string }> = {
 
 export const usePedidosRealtime = (
     restauranteId: string | undefined,
-    sesionMesaId: string
+    sesionMesaId: string,
+    numeroMesa?: number
 ) => {
     const queryClient = useQueryClient();
     const baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080';
 
     useEffect(() => {
-        if (!restauranteId || !sesionMesaId) return;
+        const seguimientoPorMesa = numeroMesa !== undefined;
+        if (!restauranteId || (!seguimientoPorMesa && !sesionMesaId)) return;
 
-        const queryKey = ['pedidos-mesa', restauranteId, sesionMesaId];
+        const queryKey = seguimientoPorMesa
+            ? ['pedidos-activos-mesa', restauranteId, numeroMesa]
+            : ['pedidos-mesa', restauranteId, sesionMesaId];
+        const queryKeySesion = ['pedidos-mesa', restauranteId, sesionMesaId];
         const stompClient = new Client({
             webSocketFactory: () => new SockJS(`${baseUrl}/ws-restaurante`),
             onConnect: () => {
                 stompClient.subscribe(`/topic/restaurante/${restauranteId}/pedidos`, (mensaje) => {
                     const pedidoActualizado: Pedido = JSON.parse(mensaje.body);
-                    if (pedidoActualizado.sesionMesaId !== sesionMesaId) return;
+                    if (seguimientoPorMesa
+                        ? pedidoActualizado.numeroMesa !== numeroMesa
+                        : pedidoActualizado.sesionMesaId !== sesionMesaId) return;
 
-                    const pedidoAnterior = queryClient.getQueryData<Pedido[]>(queryKey)
-                        ?.find((pedido) => pedido.id === pedidoActualizado.id);
-                    queryClient.setQueryData<Pedido[]>(queryKey, (prev = []) => {
-                        const existe = prev.some((pedido) => pedido.id === pedidoActualizado.id);
-                        return existe
-                            ? prev.map((pedido) =>
-                                pedido.id === pedidoActualizado.id ? pedidoActualizado : pedido
-                            )
-                            : [pedidoActualizado, ...prev];
-                    });
+                    const pedidoAnterior = seguimientoPorMesa
+                        ? queryClient.getQueryData<PedidoSeguimientoMesa[]>(queryKey)
+                            ?.find((pedido) => pedido.id === pedidoActualizado.id)
+                        : queryClient.getQueryData<Pedido[]>(queryKey)
+                            ?.find((pedido) => pedido.id === pedidoActualizado.id);
+                    if (seguimientoPorMesa) {
+                        const pedidoSeguimiento: PedidoSeguimientoMesa = {
+                            id: pedidoActualizado.id,
+                            estado: pedidoActualizado.estado,
+                            minutosDemoraEstimada: pedidoActualizado.minutosDemoraEstimada,
+                            detalles: pedidoActualizado.detalles.map((detalle) => ({
+                                id: detalle.id,
+                                cantidad: detalle.cantidad,
+                                nombreProducto: detalle.producto.nombre,
+                            })),
+                        };
+                        queryClient.setQueryData<PedidoSeguimientoMesa[]>(queryKey, (prev = []) => {
+                            if (
+                                pedidoActualizado.estado === 'CANCELADO'
+                                || pedidoActualizado.estado === 'CERRADO'
+                            ) {
+                                return prev.filter((pedido) => pedido.id !== pedidoActualizado.id);
+                            }
+                            const existe = prev.some((pedido) => pedido.id === pedidoActualizado.id);
+                            return existe
+                                ? prev.map((pedido) =>
+                                    pedido.id === pedidoActualizado.id ? pedidoSeguimiento : pedido
+                                )
+                                : [pedidoSeguimiento, ...prev];
+                        });
+                        if (
+                            sesionMesaId
+                            && pedidoActualizado.sesionMesaId === sesionMesaId
+                        ) {
+                            queryClient.setQueryData<Pedido[]>(queryKeySesion, (prev = []) => {
+                                const existe = prev.some((pedido) => pedido.id === pedidoActualizado.id);
+                                return existe
+                                    ? prev.map((pedido) =>
+                                        pedido.id === pedidoActualizado.id ? pedidoActualizado : pedido
+                                    )
+                                    : [pedidoActualizado, ...prev];
+                            });
+                        }
+                    } else {
+                        queryClient.setQueryData<Pedido[]>(queryKey, (prev = []) => {
+                            const existe = prev.some((pedido) => pedido.id === pedidoActualizado.id);
+                            return existe
+                                ? prev.map((pedido) =>
+                                    pedido.id === pedidoActualizado.id ? pedidoActualizado : pedido
+                                )
+                                : [pedidoActualizado, ...prev];
+                        });
+                    }
 
                     if (
                         pedidoAnterior
@@ -65,5 +115,5 @@ export const usePedidosRealtime = (
         return () => {
             if (stompClient.active) void stompClient.deactivate();
         };
-    }, [restauranteId, sesionMesaId, baseUrl, queryClient]);
+    }, [restauranteId, sesionMesaId, numeroMesa, baseUrl, queryClient]);
 };
