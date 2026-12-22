@@ -10,6 +10,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 @Service
@@ -35,6 +36,9 @@ public class ServicioCocineroImpl implements ServicioCocinero {
             throw new IllegalStateException("Para colocar el pedido en cocina debe estar en estado PENDIENTE");
         }
         pedido.setEstado(EstadoPedido.EN_COCINA);
+        if (pedido.getFechaEnCocina() == null) {
+            pedido.setFechaEnCocina(LocalDateTime.now());
+        }
 
         Pedido pedidoActualizado = repositorioPedido.save(pedido);
         messagingTemplate.convertAndSend(

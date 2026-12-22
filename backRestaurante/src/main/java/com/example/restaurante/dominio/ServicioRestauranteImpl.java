@@ -108,6 +108,9 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
                 && (usuario.getRoles().contains(RolNombre.ROLE_CAMARERO)
                 || usuario.getRoles().contains(RolNombre.ROLE_ADMIN));
         pedido.setEstado(creadoPorPersonalAutorizado ? EstadoPedido.EN_COCINA : EstadoPedido.PENDIENTE);
+        if (pedido.getEstado() == EstadoPedido.EN_COCINA && pedido.getFechaEnCocina() == null) {
+            pedido.setFechaEnCocina(LocalDateTime.now());
+        }
 
         for (DetallePedido productoPedido : pedidoFront) {
             Producto producto = repositorioProducto

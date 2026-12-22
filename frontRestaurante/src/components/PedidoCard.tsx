@@ -264,7 +264,12 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                 <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-600">
                         <Clock className="h-4 w-4 text-slate-400" />
-                        <span>~{pedido.minutosDemoraEstimada ?? 15} min</span>
+                        <span>
+                            {pedido.estado === 'EN_COCINA' && pedido.fechaEnCocina && (
+                                <>En cocina desde {pedido.fechaEnCocina.slice(11, 16)} · </>
+                            )}
+                            ~{pedido.minutosDemoraEstimada ?? 15} min
+                        </span>
                     </div>
                     {puedeGestionarPedido && !pedidoTerminal && (
                         <button

@@ -24,6 +24,8 @@ public class Pedido {
     @JsonManagedReference
     private List<DetallePedido> detalles = new ArrayList<>();
     private LocalDateTime fecha;
+    @Column(nullable = true)
+    private LocalDateTime fechaEnCocina;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "restaurante_id", nullable = true)

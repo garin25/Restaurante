@@ -13,6 +13,7 @@ export interface Pedido {
     detalles: DetallePedido[];
     precioFinal: number;
     fecha: string;
+    fechaEnCocina?: string | null;
     numeroMesa?: number | null;
     sesionMesaId?: string | null;
     cuentaSolicitada?: boolean;
@@ -26,6 +27,7 @@ export interface Pedido {
 export interface PedidoSeguimientoMesa {
     id: number;
     estado: string;
+    fechaEnCocina?: string | null;
     minutosDemoraEstimada?: number;
     precioFinal?: number | null;
     cuentaSolicitada?: boolean;

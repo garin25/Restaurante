@@ -88,6 +88,7 @@ class ServicioRestauranteTest {
         assertEquals(1L, resultado.getRestaurante().getId());
         assertEquals(4, resultado.getNumeroMesa());
         assertEquals(EstadoPedido.EN_COCINA, resultado.getEstado());
+        assertNotNull(resultado.getFechaEnCocina());
         verify(servicioStock).descontarStock(List.of(detalle), 1L);
         verify(messagingTemplate).convertAndSend(eq("/topic/restaurante/1/pedidos"), any(Pedido.class));
     }
