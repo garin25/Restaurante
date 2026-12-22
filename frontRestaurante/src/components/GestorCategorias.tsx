@@ -163,7 +163,7 @@ const GestorCategorias = () => {
                     {errors.descripcion && <p className="text-red-500 text-sm mt-1">{errors.descripcion.message}</p>}
                 </div>
 
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <label className="inline-flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer">
                         <input
                             {...register('activa')}
@@ -176,7 +176,7 @@ const GestorCategorias = () => {
                     <button
                         type="submit"
                         disabled={isSubmitting || guardarMutation.isPending}
-                        className="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-600 disabled:bg-orange-300 text-white font-bold px-5 py-2.5 rounded-md transition-colors"
+                        className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap bg-orange-500 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-orange-600 disabled:bg-orange-300 rounded-md"
                     >
                         <Plus className="w-4 h-4" />
                         {editando ? 'Actualizar Categoría' : 'Crear Categoría'}

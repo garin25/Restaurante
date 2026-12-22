@@ -135,13 +135,13 @@ const Platos = () => {
     return (
         <div className="w-full min-w-0 pb-24 md:pt-2">
             {mostrarFormularioPlato ? (
-                <section className="mx-auto max-w-3xl">
+                <section className="mx-auto max-w-3xl pt-14 md:pt-0">
                     <button
                         type="button"
                         onClick={cerrarFormularioPlato}
-                        className="mb-4 inline-flex min-h-11 items-center rounded-xl px-3 font-semibold text-slate-700 transition-colors hover:bg-slate-200"
+                        className="fixed left-3 top-16 z-30 inline-flex min-h-11 items-center rounded-xl border border-slate-200 bg-white/95 px-3 font-semibold text-slate-700 shadow-md backdrop-blur transition-colors hover:bg-slate-50 md:static md:mb-4 md:shadow-none"
                     >
-                        ← Volver al menú
+                        ← Volver
                     </button>
                     <FormPlato
                         productoAEditar={productoAEditar}

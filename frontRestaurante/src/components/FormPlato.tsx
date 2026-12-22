@@ -19,7 +19,7 @@ const ingredienteCantidadSchema = z.object({
 const productoSchema = z.object({
     nombre: z.string().min(2, 'El nombre debe tener al menos 2 letras'),
     descripcion: z.string().min(5, 'Añade una descripción más larga'),
-    imagenUrl: z.string().min(5, 'Subí una imagen o ingresá una URL válida'),
+    imagenUrl: z.string().min(5, 'Subí una imagen válida'),
     precio: z.number().min(1, 'El precio debe ser mayor a 0'),
     categoriaId: z.number().min(1, 'Selecciona una categoría'),
     tiempoDeCoccion: z.number().min(0, 'El tiempo no puede ser negativo'),
@@ -233,12 +233,6 @@ const FormPlato = ({ productoAEditar, onCancelEdit }: FormPlatoProps) => {
                                 className="hidden"
                             />
                         </label>
-                        <input
-                            {...register('imagenUrl')}
-                            type="text"
-                            placeholder="O pegá la URL de imagen..."
-                            className="flex-1 border border-gray-300 rounded-md p-2 text-sm"
-                        />
                     </div>
                     {imagenUrlActual && (
                         <div className="mt-2">

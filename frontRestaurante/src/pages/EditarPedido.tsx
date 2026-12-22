@@ -168,10 +168,10 @@ export const EditarPedido = () => {
 
     return (
         <div className="mx-auto w-full max-w-5xl space-y-6 px-3 pb-8 sm:px-4 md:pb-10">
-            <header className="flex items-center gap-3">
+            <header className="flex items-center gap-3 pt-14 md:pt-0">
                 <Link
                     to="/pedidos"
-                    className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                    className="fixed left-3 top-16 z-30 inline-flex min-h-11 shrink-0 items-center rounded-xl border border-slate-200 bg-white/95 px-3 text-sm font-semibold text-slate-700 shadow-md backdrop-blur transition-colors hover:bg-slate-50 md:static md:shadow-none"
                 >
                     ← Volver
                 </Link>
@@ -193,11 +193,21 @@ export const EditarPedido = () => {
                             {detallesBorrador.map((detalle) => (
                                 <div
                                     key={`${detalle.id}-${detalle.producto.id}`}
-                                    className="flex items-center justify-between gap-2 px-3 py-3"
+                                    className="flex items-center justify-between gap-3 px-3 py-3"
                                 >
-                                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">
-                                        {detalle.producto.nombre}
-                                    </span>
+                                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                                        <button
+                                            type="button"
+                                            aria-label={`Eliminar ${detalle.producto.nombre} del pedido`}
+                                            onClick={() => setDetalleAEliminar(detalle)}
+                                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-600"
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                        </button>
+                                        <span className="min-w-0 truncate text-sm font-semibold text-slate-800">
+                                            {detalle.producto.nombre}
+                                        </span>
+                                    </div>
                                     <div className="flex shrink-0 items-center gap-1">
                                         <button
                                             type="button"
@@ -217,14 +227,6 @@ export const EditarPedido = () => {
                                             className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 font-bold text-white"
                                         >
                                             +
-                                        </button>
-                                        <button
-                                            type="button"
-                                            aria-label={`Eliminar ${detalle.producto.nombre} del pedido`}
-                                            onClick={() => setDetalleAEliminar(detalle)}
-                                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 text-red-600"
-                                        >
-                                            <Trash2 className="h-4 w-4" />
                                         </button>
                                     </div>
                                 </div>

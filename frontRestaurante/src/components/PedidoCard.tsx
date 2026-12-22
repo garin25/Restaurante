@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { QrCode, ReceiptText, UtensilsCrossed, X } from 'lucide-react';
+import { ChefHat, Clock, QrCode, ReceiptText, UtensilsCrossed, X } from 'lucide-react';
 import type { Pedido, PedidoSeguimientoMesa } from "../interfaces/pedido.interface"
 import { api } from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
@@ -197,7 +197,7 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
     // 2. BUSCAMOS EL COLOR (Si el estado no existe en el diccionario, usamos slate-800 por defecto)
     const pidioCuenta = cuentaSolicitada || pedido.cuentaSolicitada === true;
     const colorCabecera = pidioCuenta
-        ? "bg-amber-500 text-slate-950"
+        ? "bg-amber-600 text-white"
         : estilosPorEstado[pedido.estado] || "bg-slate-800 text-white";
     const estadoFormateado = pedido.estado
         .toLowerCase()
@@ -261,9 +261,22 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
 
             {/* LISTA DE PRODUCTOS */}
             <div className="flex flex-col flex-grow p-4 gap-3">
-                <p className="text-sm font-semibold text-slate-600">
-                    ⏱ ~{pedido.minutosDemoraEstimada ?? 15} min
-                </p>
+                <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-600">
+                        <Clock className="h-4 w-4 text-slate-400" />
+                        <span>~{pedido.minutosDemoraEstimada ?? 15} min</span>
+                    </div>
+                    {puedeGestionarPedido && !pedidoTerminal && (
+                        <button
+                            type="button"
+                            onClick={() => setMostrarConfirmarCancelar(true)}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-red-500 transition-colors hover:bg-red-50 hover:text-red-700"
+                        >
+                            <X className="h-3.5 w-3.5" />
+                            Cancelar
+                        </button>
+                    )}
+                </div>
                 {pedido.detalles.map((detalle) => (
                     <div key={detalle.id} className="flex items-center gap-4 border-b border-slate-100 pb-3 last:border-0 last:pb-0">
                         <ProductoThumbnail
@@ -288,9 +301,9 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
             </div>
 
             {/* BOTONERA */}
-            <div className="mt-auto border-t border-slate-100 bg-slate-50 p-4">
+            <div className="mt-auto flex flex-col gap-2 border-t border-slate-100 bg-slate-50 p-4">
                 {puedeGestionarPedido && (
-                    <div className="mt-auto flex items-center gap-2 pt-3">
+                    <div className="flex items-center gap-2">
                         {puedeVerCuenta && pedidoListo && (
                             <button
                                 type="button"
@@ -299,7 +312,7 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                     setMostrarCuenta(true);
                                 }}
                                 className={`h-11 flex-1 whitespace-nowrap rounded-xl px-3 text-sm font-bold md:font-semibold shadow-sm transition-colors flex items-center justify-center gap-1.5 ${pidioCuenta
-                                        ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                                        ? 'bg-amber-600 text-white hover:bg-amber-700'
                                         : 'bg-slate-900 text-white hover:bg-slate-800'
                                     }`}
                             >
@@ -312,7 +325,7 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                 className="h-11 flex-1 whitespace-nowrap rounded-xl bg-orange-500 px-3 text-sm font-bold md:font-semibold text-white shadow-sm transition-transform flex items-center justify-center gap-1.5 active:scale-95 hover:bg-orange-600"
                                 onClick={() => mutationCocinarPedido.mutate()}
                             >
-                                <span>👨‍🍳</span>
+                                <ChefHat className="h-4 w-4" />
                                 A Cocina
                             </button>
                         )}
@@ -322,18 +335,6 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                             onClick={() => handleEditarPedido(pedido.id)}
                         >
                             Editar
-                        </button>
-                    </div>
-                )}
-
-                {puedeGestionarPedido && !pedidoTerminal && (
-                    <div className="mt-2 flex justify-end">
-                        <button
-                            type="button"
-                            onClick={() => setMostrarConfirmarCancelar(true)}
-                            className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700"
-                        >
-                            Cancelar pedido
                         </button>
                     </div>
                 )}
@@ -374,10 +375,10 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby={`cuenta-pedido-${pedido.id}`}
-                        className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
+                        className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
                         onClick={(event) => event.stopPropagation()}
                     >
-                        <header className="flex items-center justify-between p-5 border-b border-slate-200">
+                        <header className="flex shrink-0 items-center justify-between border-b border-slate-200 p-5">
                             <div>
                                 <h2 id={`cuenta-pedido-${pedido.id}`} className="text-xl font-black text-slate-900">
                                     {pedido.numeroMesa != null
@@ -403,8 +404,9 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                 <X className="w-5 h-5" />
                             </button>
                         </header>
-                        <div className="p-5">
-                            <div className="space-y-3">
+                        <div className="flex min-h-0 flex-1 flex-col p-5">
+                            <div className="min-h-0 flex-1 overflow-y-auto">
+                                <div className="space-y-3">
                                 {pedido.numeroMesa != null ? (
                                     pedidosActivosMesaQuery.isLoading ? (
                                         <p className="text-sm text-slate-500">Calculando la cuenta de la mesa...</p>
@@ -449,8 +451,9 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                         </span>
                                     </div>
                                 ))}
+                                </div>
                             </div>
-                            <div className="mt-5 border-t-2 border-dashed border-slate-300 pt-4 flex justify-between items-center">
+                            <div className="mt-5 flex shrink-0 items-center justify-between border-t-2 border-dashed border-slate-300 pt-4">
                                 <span className="font-bold text-slate-600">
                                     {pedido.numeroMesa != null
                                         ? `Total mesa (${pedidosActivosMesa.length} pedidos)`
@@ -461,7 +464,7 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                 </span>
                             </div>
                             {puedeCerrarPedido && (
-                                <div className="mt-4 space-y-3">
+                                <div className="mt-4 shrink-0 space-y-3">
                                     <button
                                         type="button"
                                         onClick={() => setQrGenerado(true)}
@@ -484,7 +487,7 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                 </div>
                             )}
                         </div>
-                        <footer className="bg-slate-50 p-4 border-t border-slate-100">
+                        <footer className="shrink-0 border-t border-slate-100 bg-slate-50 p-4">
                             <div className="flex flex-col gap-2 sm:flex-row">
                                 <button
                                     type="button"
