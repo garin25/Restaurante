@@ -167,20 +167,20 @@ export const DashboardAdmin = () => {
   const colorSecundarioVista = personalizacion.colorSecundario ?? COLOR_SECUNDARIO_PREDETERMINADO;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="mx-auto min-w-0 max-w-7xl space-y-6">
       <header className="flex flex-col gap-1">
         <p className="text-sm font-semibold uppercase tracking-[0.18em] text-orange-600">Administración</p>
         <h1 className="text-3xl font-bold text-slate-900 md:font-semibold">Panel del restaurante</h1>
         <p className="text-slate-500">Revisá el rendimiento y mantené el inventario al día.</p>
       </header>
 
-      <div className="flex gap-2 border-b border-slate-200" role="tablist" aria-label="Secciones del dashboard">
+      <div className="no-scrollbar flex min-w-0 gap-2 overflow-x-auto border-b border-slate-200" role="tablist" aria-label="Secciones del dashboard">
         <button
           type="button"
           role="tab"
           aria-selected={seccion === 'metricas'}
           onClick={() => setSeccion('metricas')}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${seccion === 'metricas'
+          className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${seccion === 'metricas'
             ? 'border-orange-500 text-orange-700'
             : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
@@ -193,7 +193,7 @@ export const DashboardAdmin = () => {
           role="tab"
           aria-selected={seccion === 'stock'}
           onClick={() => setSeccion('stock')}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${seccion === 'stock'
+          className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${seccion === 'stock'
             ? 'border-orange-500 text-orange-700'
             : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
@@ -206,7 +206,7 @@ export const DashboardAdmin = () => {
           role="tab"
           aria-selected={seccion === 'personalizacion'}
           onClick={() => setSeccion('personalizacion')}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${seccion === 'personalizacion'
+          className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${seccion === 'personalizacion'
             ? 'border-orange-500 text-orange-700'
             : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
@@ -253,8 +253,8 @@ export const DashboardAdmin = () => {
                 </article>
               </div>
 
-              <div className="grid gap-6 xl:grid-cols-2">
-                <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+              <div className="grid min-w-0 gap-6 xl:grid-cols-2">
+                <article className="min-w-0 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
                   <div className="mb-5">
                     <h2 className="text-lg font-bold text-slate-900 md:font-semibold">Ventas de los últimos 7 días</h2>
                     <p className="text-sm text-slate-500">Evolución diaria de las ventas</p>
@@ -294,7 +294,7 @@ export const DashboardAdmin = () => {
                   ) : <p className="py-16 text-center text-sm text-slate-500">Todavía no hay ventas para mostrar.</p>}
                 </article>
 
-                <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+                <article className="min-w-0 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
                   <div className="mb-5">
                     <h2 className="text-lg font-bold text-slate-900 md:font-semibold">Top 5 productos más vendidos</h2>
                     <p className="text-sm text-slate-500">Unidades vendidas históricamente</p>

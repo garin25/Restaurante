@@ -12,7 +12,33 @@ const queryClient = new QueryClient()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <Toaster position="top-right" reverseOrder={false} />
+    <Toaster
+      position="top-center"
+      reverseOrder={false}
+      toastOptions={{
+        style: {
+          background: '#0f172a',
+          border: '1px solid #334155',
+          borderRadius: '14px',
+          boxShadow: '0 10px 25px rgba(15, 23, 42, 0.18)',
+          color: '#f8fafc',
+          fontWeight: 600,
+          padding: '12px 16px',
+        },
+        success: {
+          iconTheme: {
+            primary: '#10b981',
+            secondary: '#0f172a',
+          },
+        },
+        error: {
+          iconTheme: {
+            primary: '#f97316',
+            secondary: '#0f172a',
+          },
+        },
+      }}
+    />
     <QueryClientProvider client={queryClient}>
       
       <AuthProvider>

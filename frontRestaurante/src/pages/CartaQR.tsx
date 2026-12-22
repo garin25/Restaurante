@@ -28,7 +28,7 @@ function obtenerOSesionMesaId(storageKey: string): string {
 const ESTADOS_COMENSAL: Record<string, { label: string; clase: string }> = {
     PENDIENTE: { label: 'Recibido', clase: 'bg-amber-100 text-amber-800' },
     EN_COCINA: { label: 'En cocina', clase: 'bg-blue-100 text-blue-800' },
-    LISTO: { label: 'Listo para entregar', clase: 'bg-emerald-100 text-emerald-800' },
+    LISTO: { label: '¡Listo! En camino a tu mesa', clase: 'bg-emerald-100 text-emerald-800' },
     ENTREGADO: { label: 'Entregado', clase: 'bg-green-100 text-green-800' },
 };
 
@@ -74,7 +74,7 @@ const CatalogoCarta = ({
     return (
         <>
             <section className="sticky top-[72px] z-30 -mx-4 border-b border-slate-200 bg-white/95 py-3 backdrop-blur">
-                <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4">
+                <div className="no-scrollbar mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4">
                     <button
                         type="button"
                         onClick={() => setCategoriaSeleccionada('TODAS')}
@@ -110,7 +110,7 @@ const CatalogoCarta = ({
                             className="flex flex-row overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:flex-col"
                         >
                             {producto.imagenUrl ? (
-                                <div className="order-2 self-stretch w-28 shrink-0 sm:order-1 sm:h-48 sm:w-full">
+                                <div className="order-2 h-28 w-28 shrink-0 sm:order-1 sm:h-48 sm:w-full">
                                     <img
                                         src={producto.imagenUrl}
                                         alt={producto.nombre}
@@ -119,7 +119,7 @@ const CatalogoCarta = ({
                                     />
                                 </div>
                             ) : (
-                                <div className="order-2 self-stretch flex w-28 shrink-0 items-center justify-center bg-slate-100 text-slate-400 sm:order-1 sm:h-48 sm:w-full">
+                                <div className="order-2 flex h-28 w-28 shrink-0 items-center justify-center bg-slate-100 text-slate-400 sm:order-1 sm:h-48 sm:w-full">
                                     <UtensilsCrossed className="h-8 w-8 sm:h-10 sm:w-10" />
                                 </div>
                             )}
@@ -299,24 +299,29 @@ const SeguimientoPedidosMesa = ({
                     return (
                         <article
                             key={pedido.id}
-                            className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 p-3"
+                            className="flex flex-col gap-2 rounded-xl border border-slate-100 p-3"
                         >
-                            <div>
+                            <div className="flex items-center justify-between gap-2">
                                 <h3 className="text-sm font-bold text-slate-800">Pedido #{pedido.id}</h3>
-                                <p className="mt-1 text-xs text-slate-500">
-                                    {pedido.detalles
-                                        .map((detalle) => `${detalle.cantidad}x ${detalle.nombreProducto}`)
-                                        .join(', ')}
-                                </p>
+                                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${badge.clase}`}>
+                                    {badge.label}
+                                </span>
+                            </div>
+                            <div className="min-w-0">
+                                <ul className="space-y-0.5 text-xs text-slate-600">
+                                    {pedido.detalles.map((detalle) => (
+                                        <li key={detalle.id}>
+                                            <span className="font-semibold text-slate-800">{detalle.cantidad}x</span>{' '}
+                                            {detalle.nombreProducto}
+                                        </li>
+                                    ))}
+                                </ul>
                                 {(pedido.estado === 'PENDIENTE' || pedido.estado === 'EN_COCINA') && (
                                     <p className="mt-1 text-xs font-semibold text-amber-700">
                                         Demora estimada: ~{pedido.minutosDemoraEstimada ?? 15} min
                                     </p>
                                 )}
                             </div>
-                            <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${badge.clase}`}>
-                                {badge.label}
-                            </span>
                         </article>
                     );
                 })}
@@ -511,28 +516,31 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
                                 return (
                                     <div
                                         key={pedido.id}
-                                        className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between shadow-sm"
+                                        className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
                                     >
-                                        <div>
+                                        <div className="flex items-center justify-between gap-2">
                                             <p className="font-bold text-slate-800 text-sm">
                                                 Pedido #{pedido.id}
                                             </p>
-                                            <p className="text-xs text-[var(--color-primario)]">
-                                                {pedido.detalles
-                                                    .map((detalle) => `${detalle.cantidad}x ${detalle.nombreProducto}`)
-                                                    .join(', ')}
-                                            </p>
+                                            <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap ${badge.clase}`}>
+                                                {badge.label}
+                                            </span>
+                                        </div>
+                                        <div className="min-w-0">
+                                            <ul className="space-y-0.5 text-xs text-[var(--color-primario)]">
+                                                {pedido.detalles.map((detalle) => (
+                                                    <li key={detalle.id}>
+                                                        <span className="font-semibold">{detalle.cantidad}x</span>{' '}
+                                                        {detalle.nombreProducto}
+                                                    </li>
+                                                ))}
+                                            </ul>
                                             {(pedido.estado === 'PENDIENTE' || pedido.estado === 'EN_COCINA') && (
-                                                <p className="text-xs font-semibold text-amber-700 mt-1">
+                                                <p className="mt-1 text-xs font-semibold text-amber-700">
                                                     Demora estimada: ~{pedido.minutosDemoraEstimada ?? 15} min
                                                 </p>
                                             )}
                                         </div>
-                                        <span
-                                            className={`text-xs font-bold px-2.5 py-1 rounded-full whitespace-nowrap ${badge.clase}`}
-                                        >
-                                            {badge.label}
-                                        </span>
                                     </div>
                                 );
                             })}
