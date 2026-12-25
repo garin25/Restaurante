@@ -106,6 +106,7 @@ public class ControladorPublico {
                 "/topic/restaurante/" + restauranteId + "/pedidos",
                 pedidoGuardado
         );
+        servicioRestaurante.notificarNuevoPedido(pedidoGuardado);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(pedidoGuardado);
     }

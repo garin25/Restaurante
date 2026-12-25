@@ -18,6 +18,7 @@ El backend aplica aislamiento multi-tenant por restaurante. La interfaz incluye 
 ## Decisiones técnicas
 
 - **Pedidos y alertas en tiempo real:** WebSockets con STOMP sobre SockJS distribuyen cambios de pedidos y avisos cuando una mesa solicita la cuenta en efectivo.
+- **Alertas fuera de la aplicación:** Web Push con VAPID avisa a cocina y camareros cuando llega un pedido, queda listo o se solicita la cuenta. STOMP sigue actualizando la interfaz en vivo.
 - **Stock seguro ante concurrencia:** el descuento de ingredientes se ejecuta en una transacción y usa bloqueo pesimista (`PESSIMISTIC_WRITE`) en base de datos para evitar condiciones de carrera entre pedidos simultáneos.
 - **Acceso por roles:** autorización diferenciada para `ADMIN`, `CAMARERO` y `COCINERO` (además del rol de gestión `GERENTE`).
 - **CI en cada cambio a `main`:** GitHub Actions ejecuta tests unitarios del backend con Mockito y el build/type-check del frontend en cada push y pull request dirigidos a `main`.
@@ -38,10 +39,14 @@ if (-not (Test-Path .\src\main\resources\application-local.properties)) {
         .\src\main\resources\application-local.properties
 }
 $env:SPRING_PROFILES_ACTIVE = "local"
+$env:VAPID_PUBLIC_KEY = "<clave pública VAPID>"
+$env:VAPID_PRIVATE_KEY = "<clave privada VAPID>"
+$env:VAPID_SUBJECT = "mailto:admin@tuapp.com"
 .\mvnw.cmd spring-boot:run
 ```
 
 La API queda disponible en `http://localhost:8080`.
+La clave privada solo se configura en el backend. Para recibir alertas en dispositivos desplegados, serví el frontend mediante HTTPS; `localhost` también permite probar Service Workers localmente.
 
 ### Frontend
 

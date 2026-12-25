@@ -37,6 +37,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/public/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/rest/public/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/rest/push/public-key").permitAll()
+                        .requestMatchers("/api/rest/push/**").authenticated()
                         // ¡EL ENDPOINT DEL WEBSOCKET! (Abierto para el Handshake inicial)
                         .requestMatchers("/ws-restaurante/**").permitAll()
                         .anyRequest().authenticated()

@@ -5,6 +5,7 @@ import com.example.restaurante.dto.PedidoEditDTO;
 import com.example.restaurante.entidades.DetallePedido;
 import com.example.restaurante.entidades.Pedido;
 import com.example.restaurante.entidades.Producto;
+import com.example.restaurante.entidades.enums.RolNombre;
 import com.example.restaurante.entidades.estado.EstadoPedido;
 import com.example.restaurante.excepciones.RecursoNoEncontradoException;
 import com.example.restaurante.infraestructura.RepositorioPedido;
@@ -23,16 +24,19 @@ public class ServicioCamareroImpl implements ServicioCamarero {
     private final ServicioStock servicioStock;
     private final ServicioRestaurante servicioRestaurante;
     private final SimpMessagingTemplate messagingTemplate;
+    private final PushNotificationService pushNotificationService;
 
     public ServicioCamareroImpl(
             RepositorioPedido repositorioPedido,
             ServicioStock servicioStock,
             ServicioRestaurante servicioRestaurante,
-            SimpMessagingTemplate messagingTemplate) {
+            SimpMessagingTemplate messagingTemplate,
+            PushNotificationService pushNotificationService) {
         this.repositorioPedido = repositorioPedido;
         this.servicioStock = servicioStock;
         this.servicioRestaurante = servicioRestaurante;
         this.messagingTemplate = messagingTemplate;
+        this.pushNotificationService = pushNotificationService;
     }
 
     @Override
@@ -56,6 +60,15 @@ public class ServicioCamareroImpl implements ServicioCamarero {
                 "/topic/restaurante/" + restauranteId + "/pedidos",
                 pedidoActualizado
         );
+        if (pedidoActualizado.getEstado() == EstadoPedido.LISTO) {
+            pushNotificationService.enviarNotificacion(
+                    restauranteId,
+                    List.of(RolNombre.ROLE_CAMARERO.name(), RolNombre.ROLE_ADMIN.name()),
+                    "Pedido listo",
+                    "El pedido #" + pedidoActualizado.getId() + " está listo para entregar.",
+                    "/pedidos"
+            );
+        }
         return pedidoActualizado;
     }
 

@@ -26,6 +26,8 @@ public interface ServicioRestaurante {
             Restaurante restaurante,
             Integer numeroMesa);
 
+    void notificarNuevoPedido(Pedido pedido);
+
     double calcularPrecioFinal(List<DetallePedido> productos);
 
     Page<Pedido> obtenerTodosLosPedidos(Long restauranteId, Pageable pageable);

@@ -40,6 +40,8 @@ class ServicioRestauranteTest {
     private ServicioStock servicioStock;
     @Mock
     private SimpMessagingTemplate messagingTemplate;
+    @Mock
+    private PushNotificationService pushNotificationService;
 
     @InjectMocks
     private ServicioRestauranteImpl servicioRestaurante;
@@ -94,6 +96,29 @@ class ServicioRestauranteTest {
     }
 
     @Test
+    void notificarNuevoPedido_soloNotificaPedidosPendientes() {
+        Restaurante restaurante = new Restaurante();
+        restaurante.setId(1L);
+        Pedido pedidoPendiente = new Pedido();
+        pedidoPendiente.setId(21L);
+        pedidoPendiente.setRestaurante(restaurante);
+        pedidoPendiente.setNumeroMesa(4);
+
+        servicioRestaurante.notificarNuevoPedido(pedidoPendiente);
+        pedidoPendiente.setEstado(EstadoPedido.EN_COCINA);
+        servicioRestaurante.notificarNuevoPedido(pedidoPendiente);
+
+        verify(pushNotificationService).enviarNotificacion(
+                1L,
+                List.of("ROLE_COCINERO", "ROLE_CAMARERO"),
+                "Nuevo pedido",
+                "Mesa #4: pedido #21 recibido.",
+                "/pedidos"
+        );
+        verifyNoMoreInteractions(pushNotificationService);
+    }
+
+    @Test
     void obtenerPedidosActivosPorMesa_excluyePedidosCanceladosYCerrados() {
         Pedido pendiente = new Pedido();
         pendiente.setEstado(EstadoPedido.PENDIENTE);
@@ -140,6 +165,13 @@ class ServicioRestauranteTest {
         verify(repositorioPedido).saveAll(List.of(pendiente, listo));
         verify(messagingTemplate).convertAndSend("/topic/restaurante/1/pedidos", pendiente);
         verify(messagingTemplate).convertAndSend("/topic/restaurante/1/pedidos", listo);
+        verify(pushNotificationService).enviarNotificacion(
+                1L,
+                List.of("ROLE_CAMARERO", "ROLE_ADMIN"),
+                "Solicitud de cuenta",
+                "La mesa #4 solicitó la cuenta.",
+                "/pedidos"
+        );
         verifyNoMoreInteractions(messagingTemplate);
     }
 

@@ -14,6 +14,12 @@ import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import toast from 'react-hot-toast';
 import { consultaPedidos } from '../api/consultas';
+import { Bell, BellRing } from 'lucide-react';
+import {
+    activarNotificacionesPush,
+    desactivarNotificacionesPush,
+    obtenerSuscripcionPush,
+} from '../utils/pushNotifications';
 
 const obtenerClaveMesa = (sesionMesaId?: string | null, numeroMesa?: number | null) => {
     if (numeroMesa != null) return `mesa:${numeroMesa}`;
@@ -33,11 +39,52 @@ const Pedidos = () => {
     const { user } = useAuth();
     const queryClient = useQueryClient();
     const [filtroActivo, setFiltroActivo] = useState<FiltroPedidos>('TODOS');
+    const [pushActivo, setPushActivo] = useState(false);
+    const [pushCargando, setPushCargando] = useState(false);
     const [mesasConCuentaSolicitada, setMesasConCuentaSolicitada] = useState<Set<string>>(
         () => new Set()
     );
     const alertasCuentaMostradas = useRef(new Set<string>());
     const alertasCierreMesaMostradas = useRef(new Set<string>());
+    const esRolInterno = ['ROLE_CAMARERO', 'ROLE_COCINERO', 'ROLE_ADMIN'].includes(
+        user?.rolPrincipal ?? ''
+    );
+
+    useEffect(() => {
+        if (!esRolInterno) return;
+
+        let cancelado = false;
+        void obtenerSuscripcionPush()
+            .then((subscription) => {
+                if (!cancelado) setPushActivo(subscription !== null);
+            })
+            .catch((error: unknown) => {
+                console.error('No se pudo consultar el estado de las notificaciones Push:', error);
+            });
+
+        return () => {
+            cancelado = true;
+        };
+    }, [esRolInterno]);
+
+    const alternarNotificacionesPush = async () => {
+        setPushCargando(true);
+        try {
+            if (pushActivo) {
+                await desactivarNotificacionesPush();
+                setPushActivo(false);
+                toast.success('Alertas desactivadas en este dispositivo');
+            } else {
+                await activarNotificacionesPush();
+                setPushActivo(true);
+                toast.success('Alertas activadas en este dispositivo');
+            }
+        } catch (error: unknown) {
+            toast.error(error instanceof Error ? error.message : 'No se pudieron actualizar las alertas.');
+        } finally {
+            setPushCargando(false);
+        }
+    };
 
     // 1. Configuramos el "Sensor de Fondo"
     const { ref: sensorRef, inView } = useInView({
@@ -295,10 +342,32 @@ const Pedidos = () => {
     return (
         <div className="flex min-h-full flex-col px-3 pb-3 pt-4 sm:px-4 sm:pb-4 md:px-0 md:pb-6 md:pt-2">
             <header className="mb-4">
-                <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl md:font-semibold">
-                    Panel de Comandas
-                </h1>
-                <p className="mt-1 text-sm text-slate-500">Seguimiento de pedidos en tiempo real.</p>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl md:font-semibold">
+                            Panel de Comandas
+                        </h1>
+                        <p className="mt-1 text-sm text-slate-500">Seguimiento de pedidos en tiempo real.</p>
+                    </div>
+                    {esRolInterno && (
+                        <button
+                            type="button"
+                            onClick={() => void alternarNotificacionesPush()}
+                            disabled={pushCargando}
+                            aria-pressed={pushActivo}
+                            className={`inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-wait disabled:opacity-60 ${
+                                pushActivo
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                            }`}
+                        >
+                            {pushActivo
+                                ? <BellRing className="h-4 w-4" aria-hidden="true" />
+                                : <Bell className="h-4 w-4" aria-hidden="true" />}
+                            {pushCargando ? 'Actualizando…' : pushActivo ? 'Alertas activas' : 'Activar alertas'}
+                        </button>
+                    )}
+                </div>
             </header>
 
             <FilterBar

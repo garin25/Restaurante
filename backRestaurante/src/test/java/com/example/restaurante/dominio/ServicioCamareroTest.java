@@ -3,6 +3,7 @@ package com.example.restaurante.dominio;
 import com.example.restaurante.dto.DetalleEditDTO;
 import com.example.restaurante.dto.PedidoEditDTO;
 import com.example.restaurante.entidades.*;
+import com.example.restaurante.entidades.estado.EstadoPedido;
 import com.example.restaurante.excepciones.RecursoNoEncontradoException;
 import com.example.restaurante.infraestructura.RepositorioPedido;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +34,8 @@ class ServicioCamareroTest {
     private ServicioRestaurante servicioRestaurante;
     @Mock
     private SimpMessagingTemplate messagingTemplate;
+    @Mock
+    private PushNotificationService pushNotificationService;
 
     @InjectMocks
     private ServicioCamareroImpl servicioCamarero;
@@ -118,5 +121,24 @@ class ServicioCamareroTest {
         verify(servicioStock, never()).devolverStock(anyList(), anyLong());
         verify(repositorioPedido, never()).save(any());
         verify(messagingTemplate, never()).convertAndSend(anyString(), any(Object.class));
+    }
+
+    @Test
+    void entregarPedido_alLlegarAListoNotificaCamareroYAdmin() {
+        pedidoOriginal.setEstado(EstadoPedido.EN_COCINA);
+        when(repositorioPedido.findByIdAndRestauranteId(1L, RESTAURANTE_ID))
+                .thenReturn(Optional.of(pedidoOriginal));
+        when(repositorioPedido.save(any(Pedido.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Pedido actualizado = servicioCamarero.entregarPedido(1L, RESTAURANTE_ID);
+
+        assertEquals(EstadoPedido.LISTO, actualizado.getEstado());
+        verify(pushNotificationService).enviarNotificacion(
+                eq(RESTAURANTE_ID),
+                eq(List.of("ROLE_CAMARERO", "ROLE_ADMIN")),
+                eq("Pedido listo"),
+                eq("El pedido #1 está listo para entregar."),
+                eq("/pedidos")
+        );
     }
 }

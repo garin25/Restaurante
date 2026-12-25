@@ -35,6 +35,7 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
     private final RepositorioCategoria repositorioCategoria;
     private final ServicioStock servicioStock;
     private final SimpMessagingTemplate messagingTemplate;
+    private final PushNotificationService pushNotificationService;
 
     public ServicioRestauranteImpl(
             RepositorioIngrediente repositorioIngrediente,
@@ -43,7 +44,8 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
             RepositorioRestaurante repositorioRestaurante,
             RepositorioCategoria repositorioCategoria,
             ServicioStock servicioStock,
-            SimpMessagingTemplate messagingTemplate) {
+            SimpMessagingTemplate messagingTemplate,
+            PushNotificationService pushNotificationService) {
         this.repositorioIngrediente = repositorioIngrediente;
         this.repositorioProducto = repositorioProducto;
         this.repositorioPedido = repositorioPedido;
@@ -51,6 +53,7 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
         this.repositorioCategoria = repositorioCategoria;
         this.servicioStock = servicioStock;
         this.messagingTemplate = messagingTemplate;
+        this.pushNotificationService = pushNotificationService;
     }
 
     @Override
@@ -133,7 +136,24 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
                 "/topic/restaurante/" + restaurante.getId() + "/pedidos",
                 pedidoGuardado
         );
+        notificarNuevoPedido(pedidoGuardado);
         return pedidoGuardado;
+    }
+
+    @Override
+    public void notificarNuevoPedido(Pedido pedido) {
+        if (pedido.getEstado() == EstadoPedido.PENDIENTE && pedido.getRestaurante() != null) {
+            String mesa = pedido.getNumeroMesa() == null
+                    ? "Una mesa"
+                    : "Mesa #" + pedido.getNumeroMesa();
+            pushNotificationService.enviarNotificacion(
+                    pedido.getRestaurante().getId(),
+                    List.of(RolNombre.ROLE_COCINERO.name(), RolNombre.ROLE_CAMARERO.name()),
+                    "Nuevo pedido",
+                    mesa + ": pedido #" + pedido.getId() + " recibido.",
+                    "/pedidos"
+            );
+        }
     }
 
     @Override
@@ -217,6 +237,9 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
                     pedido
             );
         }
+        if (!pedidosActualizados.isEmpty()) {
+            notificarSolicitudCuenta(restauranteId, pedidosActualizados.get(0).getNumeroMesa());
+        }
 
         return pedidosActivos;
     }
@@ -245,12 +268,28 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
                     pedido
             );
         }
+        if (!pedidosActualizados.isEmpty()) {
+            notificarSolicitudCuenta(restauranteId, numeroMesa);
+        }
 
         Map<Long, Pedido> actualizadosPorId = pedidosActualizados.stream()
                 .collect(Collectors.toMap(Pedido::getId, Function.identity()));
         return pedidosActivos.stream()
                 .map(pedido -> actualizadosPorId.getOrDefault(pedido.getId(), pedido))
                 .toList();
+    }
+
+    private void notificarSolicitudCuenta(Long restauranteId, Integer numeroMesa) {
+        String body = numeroMesa == null
+                ? "Una mesa solicitó la cuenta."
+                : "La mesa #" + numeroMesa + " solicitó la cuenta.";
+        pushNotificationService.enviarNotificacion(
+                restauranteId,
+                List.of(RolNombre.ROLE_CAMARERO.name(), RolNombre.ROLE_ADMIN.name()),
+                "Solicitud de cuenta",
+                body,
+                "/pedidos"
+        );
     }
 
     @Override
