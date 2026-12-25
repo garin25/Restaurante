@@ -27,6 +27,9 @@ class ServicioCocineroImplTest {
     @Mock
     private SimpMessagingTemplate messagingTemplate;
 
+    @Mock
+    private ServicioRestaurante servicioRestaurante;
+
     @InjectMocks
     private ServicioCocineroImpl servicioCocinero;
 
@@ -43,6 +46,7 @@ class ServicioCocineroImplTest {
         assertEquals(EstadoPedido.EN_COCINA, actualizado.getEstado());
         assertNotNull(actualizado.getFechaEnCocina());
         verify(messagingTemplate).convertAndSend("/topic/restaurante/2/pedidos", pedido);
+        verify(servicioRestaurante).notificarNuevoPedido(pedido);
     }
 
     @Test

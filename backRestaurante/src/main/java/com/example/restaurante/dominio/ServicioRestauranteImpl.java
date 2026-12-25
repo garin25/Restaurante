@@ -7,6 +7,8 @@ import com.example.restaurante.entidades.enums.TipoIngrediente;
 import com.example.restaurante.entidades.estado.EstadoPedido;
 import com.example.restaurante.excepciones.RecursoNoEncontradoException;
 import com.example.restaurante.infraestructura.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +29,8 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class ServicioRestauranteImpl implements ServicioRestaurante {
+
+    private static final Logger logger = LoggerFactory.getLogger(ServicioRestauranteImpl.class);
 
     private final RepositorioIngrediente repositorioIngrediente;
     private final RepositorioProducto repositorioProducto;
@@ -142,13 +146,43 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
 
     @Override
     public void notificarNuevoPedido(Pedido pedido) {
-        if (pedido.getEstado() == EstadoPedido.PENDIENTE && pedido.getRestaurante() != null) {
-            String mesa = pedido.getNumeroMesa() == null
-                    ? "Una mesa"
-                    : "Mesa #" + pedido.getNumeroMesa();
+        if (pedido.getRestaurante() == null) {
+            return;
+        }
+
+        String mesa = pedido.getNumeroMesa() == null
+                ? "Mesa sin asignar"
+                : "Mesa #" + pedido.getNumeroMesa();
+        if (pedido.getEstado() == EstadoPedido.EN_COCINA) {
+            List<String> roles = List.of(RolNombre.ROLE_COCINERO.name());
+            logger.info(
+                    "Enviando push de pedido: estado={}, restauranteId={}, roles={}, pedidoId={}, mesa={}",
+                    pedido.getEstado(),
+                    pedido.getRestaurante().getId(),
+                    roles,
+                    pedido.getId(),
+                    mesa
+            );
             pushNotificationService.enviarNotificacion(
                     pedido.getRestaurante().getId(),
-                    List.of(RolNombre.ROLE_COCINERO.name(), RolNombre.ROLE_CAMARERO.name()),
+                    roles,
+                    "Nuevo pedido en cocina",
+                    "Pedido #" + pedido.getId() + " - " + mesa,
+                    "/pedidos"
+            );
+        } else if (pedido.getEstado() == EstadoPedido.PENDIENTE) {
+            List<String> roles = List.of(RolNombre.ROLE_CAMARERO.name());
+            logger.info(
+                    "Enviando push de pedido: estado={}, restauranteId={}, roles={}, pedidoId={}, mesa={}",
+                    pedido.getEstado(),
+                    pedido.getRestaurante().getId(),
+                    roles,
+                    pedido.getId(),
+                    mesa
+            );
+            pushNotificationService.enviarNotificacion(
+                    pedido.getRestaurante().getId(),
+                    roles,
                     "Nuevo pedido",
                     mesa + ": pedido #" + pedido.getId() + " recibido.",
                     "/pedidos"

@@ -82,7 +82,11 @@ class ServicioRestauranteTest {
         detalle.setSubtotal(15000.0);
 
         when(repositorioProducto.findByIdAndRestauranteId(10L, 1L)).thenReturn(Optional.of(burger));
-        when(repositorioPedido.save(any(Pedido.class))).thenAnswer(i -> i.getArguments()[0]);
+        when(repositorioPedido.save(any(Pedido.class))).thenAnswer(invocation -> {
+            Pedido pedidoGuardado = invocation.getArgument(0);
+            pedidoGuardado.setId(21L);
+            return pedidoGuardado;
+        });
 
         Pedido resultado = servicioRestaurante.hacerPedido(List.of(detalle), camarero, rest, 4);
 
@@ -93,10 +97,17 @@ class ServicioRestauranteTest {
         assertNotNull(resultado.getFechaEnCocina());
         verify(servicioStock).descontarStock(List.of(detalle), 1L);
         verify(messagingTemplate).convertAndSend(eq("/topic/restaurante/1/pedidos"), any(Pedido.class));
+        verify(pushNotificationService).enviarNotificacion(
+                1L,
+                List.of("ROLE_COCINERO"),
+                "Nuevo pedido en cocina",
+                "Pedido #21 - Mesa #4",
+                "/pedidos"
+        );
     }
 
     @Test
-    void notificarNuevoPedido_soloNotificaPedidosPendientes() {
+    void notificarNuevoPedido_notificaAlCamareroAlRecibirYACocinaAlEnviar() {
         Restaurante restaurante = new Restaurante();
         restaurante.setId(1L);
         Pedido pedidoPendiente = new Pedido();
@@ -110,9 +121,16 @@ class ServicioRestauranteTest {
 
         verify(pushNotificationService).enviarNotificacion(
                 1L,
-                List.of("ROLE_COCINERO", "ROLE_CAMARERO"),
+                List.of("ROLE_CAMARERO"),
                 "Nuevo pedido",
                 "Mesa #4: pedido #21 recibido.",
+                "/pedidos"
+        );
+        verify(pushNotificationService).enviarNotificacion(
+                1L,
+                List.of("ROLE_COCINERO"),
+                "Nuevo pedido en cocina",
+                "Pedido #21 - Mesa #4",
                 "/pedidos"
         );
         verifyNoMoreInteractions(pushNotificationService);

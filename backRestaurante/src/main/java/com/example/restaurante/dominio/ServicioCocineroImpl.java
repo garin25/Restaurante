@@ -21,6 +21,8 @@ public class ServicioCocineroImpl implements ServicioCocinero {
     private RepositorioPedido repositorioPedido;
     @Autowired
     private SimpMessagingTemplate messagingTemplate;
+    @Autowired
+    private ServicioRestaurante servicioRestaurante;
 
     @Override
     public Optional<Pedido> getPedidoPorIdYRestaurante(Long pedidoId, Long restauranteId) {
@@ -45,6 +47,7 @@ public class ServicioCocineroImpl implements ServicioCocinero {
                 "/topic/restaurante/" + restauranteId + "/pedidos",
                 pedidoActualizado
         );
+        servicioRestaurante.notificarNuevoPedido(pedidoActualizado);
         return pedidoActualizado;
     }
 }
