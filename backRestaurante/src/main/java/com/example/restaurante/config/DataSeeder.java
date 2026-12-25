@@ -17,11 +17,11 @@ import com.example.restaurante.infraestructura.RepositorioPedido;
 import com.example.restaurante.infraestructura.RepositorioProducto;
 import com.example.restaurante.infraestructura.RepositorioRestaurante;
 import com.example.restaurante.infraestructura.RepositorioUsuario;
+import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.boot.CommandLineRunner;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -82,13 +82,14 @@ public class DataSeeder {
         Usuario camarero = crearUsuario("camarero@demo.com", RolNombre.ROLE_CAMARERO, restaurante);
         usuarioRepository.saveAll(List.of(admin, cocina, camarero));
 
-        Categoria entradas = crearCategoria("Entrantes", "Para comenzar", 1, restaurante);
-        Categoria principales = crearCategoria("Principales", "Platos de la casa", 2, restaurante);
-        Categoria bebidas = crearCategoria("Bebidas", "Bebidas y refrescos", 3, restaurante);
-        categoriaRepository.saveAll(List.of(entradas, principales, bebidas));
+        Categoria entradas = crearCategoria("Entrantes", "Para arrancar y picar", 1, restaurante);
+        Categoria principales = crearCategoria("Principales", "Platos clásicos argentinos", 2, restaurante);
+        Categoria postres = crearCategoria("Postres", "Para cerrar la comida", 3, restaurante);
+        Categoria bebidas = crearCategoria("Bebidas", "Sin alcohol, cervezas y vinos", 4, restaurante);
+        categoriaRepository.saveAll(List.of(entradas, principales, postres, bebidas));
 
-        Map<String, Ingrediente> ingredientes = crearIngredientes(restaurante);
-        List<Producto> productos = crearProductos(restaurante, entradas, principales, bebidas, ingredientes);
+        Map<String, Ingrediente> ing = crearIngredientes(restaurante);
+        List<Producto> productos = crearProductos(restaurante, entradas, principales, postres, bebidas, ing);
         productos = productoRepository.saveAll(productos);
 
         LocalDateTime ahora = LocalDateTime.now();
@@ -96,7 +97,7 @@ public class DataSeeder {
         for (int i = 0; i < 14; i++) {
             List<Producto> seleccion = List.of(
                     productos.get(i % productos.size()),
-                    productos.get((i + 2) % productos.size())
+                    productos.get((i + 3) % productos.size())
             );
             pedidos.add(crearPedido(
                     camarero,
@@ -111,12 +112,12 @@ public class DataSeeder {
         pedidos.add(crearPedido(
                 camarero, restaurante, EstadoPedido.PENDIENTE, 5,
                 "demo-mesa-5-activo-1",
-                List.of(productos.get(1), productos.get(4)), 14
+                List.of(productos.get(0), productos.get(4)), 14
         ));
         pedidos.add(crearPedido(
                 camarero, restaurante, EstadoPedido.EN_COCINA, 6,
                 "demo-mesa-6-activo-2",
-                List.of(productos.get(2), productos.get(5)), 15
+                List.of(productos.get(5), productos.get(12)), 15
         ));
 
         pedidoRepository.saveAll(pedidos);
@@ -147,30 +148,67 @@ public class DataSeeder {
 
     private Map<String, Ingrediente> crearIngredientes(Restaurante restaurante) {
         List<Ingrediente> ingredientes = List.of(
-                crearIngrediente("Pan", TipoIngrediente.PANIFICADO, 120, restaurante),
-                crearIngrediente("Tomate", TipoIngrediente.VERDURA, 100, restaurante),
-                crearIngrediente("Queso", TipoIngrediente.LACTEO, 80, restaurante),
-                crearIngrediente("Carne", TipoIngrediente.CARNE, 90, restaurante),
-                crearIngrediente("Masa", TipoIngrediente.PANIFICADO, 100, restaurante),
-                crearIngrediente("Merluza", TipoIngrediente.ANIMAL, 60, restaurante),
-                crearIngrediente("Papas", TipoIngrediente.VERDURA, 100, restaurante),
-                crearIngrediente("Bife", TipoIngrediente.CARNE, 70, restaurante),
-                crearIngrediente("Leche", TipoIngrediente.LACTEO, 70, restaurante),
-                crearIngrediente("Huevo", TipoIngrediente.ANIMAL, 80, restaurante),
-                crearIngrediente("Limón", TipoIngrediente.FRUTA, 100, restaurante),
-                crearIngrediente("Azúcar", TipoIngrediente.GRANO, 100, restaurante)
+                // Carnes y pescados (g)
+                crearIngrediente("Carne picada (g)", TipoIngrediente.CARNE, 5000, 1000, restaurante),
+                crearIngrediente("Nalga para milanesa (g)", TipoIngrediente.CARNE, 6000, 1500, restaurante),
+                crearIngrediente("Bife de chorizo (g)", TipoIngrediente.CARNE, 8000, 2000, restaurante),
+                crearIngrediente("Carne para hamburguesa (g)", TipoIngrediente.CARNE, 5000, 1000, restaurante),
+                crearIngrediente("Bondiola de cerdo (g)", TipoIngrediente.CARNE, 5000, 1000, restaurante),
+                crearIngrediente("Jamón cocido (g)", TipoIngrediente.CARNE, 3000, 500, restaurante),
+                crearIngrediente("Anillos de calamar (g)", TipoIngrediente.ANIMAL, 4000, 800, restaurante),
+
+                // Panificados y pastas (u / g)
+                crearIngrediente("Tapas de empanada (u)", TipoIngrediente.PANIFICADO, 200, 40, restaurante),
+                crearIngrediente("Pan de hamburguesa (u)", TipoIngrediente.PANIFICADO, 80, 15, restaurante),
+                crearIngrediente("Pan rallado (g)", TipoIngrediente.PANIFICADO, 4000, 800, restaurante),
+                crearIngrediente("Harina 0000 (g)", TipoIngrediente.GRANO, 4000, 800, restaurante),
+                crearIngrediente("Tallarines (g)", TipoIngrediente.GRANO, 5000, 1000, restaurante),
+                crearIngrediente("Sorrentinos de jamón y queso (g)", TipoIngrediente.GRANO, 4000, 800, restaurante),
+                crearIngrediente("Galletitas de chocolate (g)", TipoIngrediente.PANIFICADO, 3000, 500, restaurante),
+
+                // Lácteos y huevos (g / ml / u)
+                crearIngrediente("Muzzarella (g)", TipoIngrediente.LACTEO, 5000, 1000, restaurante),
+                crearIngrediente("Queso provolone (g)", TipoIngrediente.LACTEO, 3000, 600, restaurante),
+                crearIngrediente("Queso cheddar (g)", TipoIngrediente.LACTEO, 2500, 500, restaurante),
+                crearIngrediente("Queso crema (g)", TipoIngrediente.LACTEO, 2500, 500, restaurante),
+                crearIngrediente("Dulce de leche (g)", TipoIngrediente.LACTEO, 3000, 600, restaurante),
+                crearIngrediente("Leche (ml)", TipoIngrediente.LACTEO, 10000, 2000, restaurante),
+                crearIngrediente("Crema de leche (ml)", TipoIngrediente.LACTEO, 4000, 800, restaurante),
+                crearIngrediente("Huevo (u)", TipoIngrediente.ANIMAL, 180, 30, restaurante),
+
+                // Verduras, salsas y despensa (g / ml)
+                crearIngrediente("Papa (g)", TipoIngrediente.VERDURA, 15000, 3000, restaurante),
+                crearIngrediente("Cebolla (g)", TipoIngrediente.VERDURA, 4000, 800, restaurante),
+                crearIngrediente("Cebolla de verdeo (g)", TipoIngrediente.VERDURA, 1500, 300, restaurante),
+                crearIngrediente("Tomate (g)", TipoIngrediente.VERDURA, 4000, 800, restaurante),
+                crearIngrediente("Lechuga (g)", TipoIngrediente.VERDURA, 3000, 500, restaurante),
+                crearIngrediente("Limón (g)", TipoIngrediente.FRUTA, 2500, 500, restaurante),
+                crearIngrediente("Puré de tomate 520ml (ml)", TipoIngrediente.VERDURA, 10400, 2080, restaurante),
+                crearIngrediente("Aceite (ml)", TipoIngrediente.GRANO, 10000, 2000, restaurante),
+                crearIngrediente("Azúcar (g)", TipoIngrediente.GRANO, 4000, 800, restaurante),
+                crearIngrediente("Sal (g)", TipoIngrediente.GRANO, 2000, 300, restaurante),
+                crearIngrediente("Orégano (g)", TipoIngrediente.VERDURA, 500, 100, restaurante),
+
+                // Bebidas (u)
+                crearIngrediente("Coca-Cola 1.5L (u)", TipoIngrediente.GRANO, 60, 12, restaurante),
+                crearIngrediente("Coca-Cola 500ml (u)", TipoIngrediente.GRANO, 80, 15, restaurante),
+                crearIngrediente("Sprite 1.5L (u)", TipoIngrediente.GRANO, 48, 10, restaurante),
+                crearIngrediente("Agua mineral 500ml (u)", TipoIngrediente.GRANO, 100, 20, restaurante),
+                crearIngrediente("Cerveza Quilmes 1L (u)", TipoIngrediente.GRANO, 48, 10, restaurante),
+                crearIngrediente("Cerveza IPA 500ml (u)", TipoIngrediente.GRANO, 60, 12, restaurante),
+                crearIngrediente("Vino Malbec 750ml (u)", TipoIngrediente.GRANO, 36, 6, restaurante)
         );
         return ingredienteRepository.saveAll(ingredientes).stream()
                 .collect(Collectors.toMap(Ingrediente::getNombre, Function.identity()));
     }
 
     private Ingrediente crearIngrediente(
-            String nombre, TipoIngrediente tipo, long stock, Restaurante restaurante) {
+            String nombre, TipoIngrediente tipo, long stockActual, long stockMinimo, Restaurante restaurante) {
         Ingrediente ingrediente = new Ingrediente();
         ingrediente.setNombre(nombre);
         ingrediente.setTipo(tipo);
-        ingrediente.setStockMinimo(10);
-        ingrediente.setStockActual(stock);
+        ingrediente.setStockMinimo(stockMinimo);
+        ingrediente.setStockActual(stockActual);
         ingrediente.setRestaurante(restaurante);
         return ingrediente;
     }
@@ -179,22 +217,131 @@ public class DataSeeder {
             Restaurante restaurante,
             Categoria entradas,
             Categoria principales,
+            Categoria postres,
             Categoria bebidas,
-            Map<String, Ingrediente> ingredientes) {
+            Map<String, Ingrediente> ing) {
         return List.of(
-                crearProducto("Bruschetta de tomate", "Pan tostado con tomate y queso",
-                        8.50, 8, entradas, restaurante, ingredientes, "Pan", "Tomate", "Queso"),
-                crearProducto("Empanadas criollas", "Empanadas de carne al horno",
-                        12.00, 15, entradas, restaurante, ingredientes, "Carne", "Masa"),
-                crearProducto("Merluza con papas", "Merluza acompañada de papas",
-                        24.50, 25, principales, restaurante, ingredientes, "Merluza", "Papas"),
-                crearProducto("Bife de la casa", "Bife a la plancha con papas",
-                        29.00, 25, principales, restaurante, ingredientes, "Bife", "Papas"),
-                crearProducto("Flan casero", "Flan de huevo con leche",
-                        9.00, 12, principales, restaurante, ingredientes, "Leche", "Huevo", "Azúcar"),
-                crearProducto("Limonada", "Limonada fresca de la casa",
-                        6.50, 5, bebidas, restaurante, ingredientes, "Limón", "Azúcar")
+                // Entrantes
+                crearProducto("Empanadas criollas (x3)", "Tres empanadas de carne cortada a cuchillo al horno",
+                        4500, 12, entradas, restaurante, ing,
+                        item("Tapas de empanada (u)", 3),
+                        item("Carne picada (g)", 150),
+                        item("Cebolla (g)", 60),
+                        item("Sal (g)", 3)),
+                crearProducto("Provoleta a la parrilla", "Provolone grillado con orégano y aceite",
+                        6800, 10, entradas, restaurante, ing,
+                        item("Queso provolone (g)", 200),
+                        item("Orégano (g)", 5),
+                        item("Aceite (ml)", 10)),
+                crearProducto("Rabas con limón", "Porción de anillos de calamar fritos con limón",
+                        12500, 15, entradas, restaurante, ing,
+                        item("Anillos de calamar (g)", 250),
+                        item("Harina 0000 (g)", 80),
+                        item("Aceite (ml)", 100),
+                        item("Limón (g)", 60),
+                        item("Sal (g)", 5)),
+                crearProducto("Papas con cheddar y verdeo", "Porción abundante de papas fritas con cheddar fundido",
+                        7900, 12, entradas, restaurante, ing,
+                        item("Papa (g)", 350),
+                        item("Queso cheddar (g)", 80),
+                        item("Cebolla de verdeo (g)", 20),
+                        item("Aceite (ml)", 80),
+                        item("Sal (g)", 5)),
+
+                // Principales
+                crearProducto("Milanesa napolitana con fritas", "Milanesa de nalga con salsa, muzzarella, jamón y papas",
+                        14500, 20, principales, restaurante, ing,
+                        item("Nalga para milanesa (g)", 220),
+                        item("Pan rallado (g)", 70),
+                        item("Huevo (u)", 1),
+                        item("Puré de tomate 520ml (ml)", 100),
+                        item("Muzzarella (g)", 100),
+                        item("Jamón cocido (g)", 50),
+                        item("Papa (g)", 250),
+                        item("Aceite (ml)", 80),
+                        item("Orégano (g)", 3),
+                        item("Sal (g)", 5)),
+                crearProducto("Bife de chorizo con fritas", "Corte clásico a la plancha con guarnición de papas",
+                        19800, 22, principales, restaurante, ing,
+                        item("Bife de chorizo (g)", 350),
+                        item("Papa (g)", 250),
+                        item("Aceite (ml)", 60),
+                        item("Sal (g)", 5)),
+                crearProducto("Hamburguesa completa con fritas", "Medallón casero, cheddar, lechuga, tomate, huevo y fritas",
+                        11500, 15, principales, restaurante, ing,
+                        item("Pan de hamburguesa (u)", 1),
+                        item("Carne para hamburguesa (g)", 180),
+                        item("Queso cheddar (g)", 40),
+                        item("Huevo (u)", 1),
+                        item("Lechuga (g)", 30),
+                        item("Tomate (g)", 40),
+                        item("Papa (g)", 200),
+                        item("Sal (g)", 4)),
+                crearProducto("Bondiola braseada con puré", "Bondiola tierna acompañada de puré de papas cremoso",
+                        16200, 25, principales, restaurante, ing,
+                        item("Bondiola de cerdo (g)", 280),
+                        item("Papa (g)", 250),
+                        item("Leche (ml)", 60),
+                        item("Sal (g)", 5)),
+                crearProducto("Tallarines con tuco", "Pasta fresca con salsa de tomate casera",
+                        9800, 15, principales, restaurante, ing,
+                        item("Tallarines (g)", 200),
+                        item("Puré de tomate 520ml (ml)", 180),
+                        item("Cebolla (g)", 40),
+                        item("Carne picada (g)", 80),
+                        item("Orégano (g)", 3),
+                        item("Sal (g)", 4)),
+                crearProducto("Sorrentinos con fileto", "Sorrentinos de jamón y queso con salsa fileto",
+                        12800, 15, principales, restaurante, ing,
+                        item("Sorrentinos de jamón y queso (g)", 250),
+                        item("Puré de tomate 520ml (ml)", 150),
+                        item("Orégano (g)", 3),
+                        item("Sal (g)", 4)),
+
+                // Postres
+                crearProducto("Flan casero mixto", "Flan de huevo con dulce de leche y crema",
+                        5200, 5, postres, restaurante, ing,
+                        item("Huevo (u)", 1),
+                        item("Leche (ml)", 120),
+                        item("Azúcar (g)", 30),
+                        item("Dulce de leche (g)", 40),
+                        item("Crema de leche (ml)", 30)),
+                crearProducto("Chocotorta", "Porción clásica de chocotorta con dulce de leche y queso crema",
+                        5800, 5, postres, restaurante, ing,
+                        item("Galletitas de chocolate (g)", 80),
+                        item("Dulce de leche (g)", 60),
+                        item("Queso crema (g)", 60),
+                        item("Leche (ml)", 20)),
+
+                // Bebidas
+                crearProducto("Coca-Cola 1.5L", "Botella línea Coca-Cola 1.5 litros",
+                        4500, 1, bebidas, restaurante, ing,
+                        item("Coca-Cola 1.5L (u)", 1)),
+                crearProducto("Coca-Cola 500ml", "Botella individual Coca-Cola 500ml",
+                        2500, 1, bebidas, restaurante, ing,
+                        item("Coca-Cola 500ml (u)", 1)),
+                crearProducto("Sprite 1.5L", "Botella Sprite 1.5 litros",
+                        4200, 1, bebidas, restaurante, ing,
+                        item("Sprite 1.5L (u)", 1)),
+                crearProducto("Agua mineral 500ml", "Botella de agua mineral sin gas 500ml",
+                        2000, 1, bebidas, restaurante, ing,
+                        item("Agua mineral 500ml (u)", 1)),
+                crearProducto("Cerveza Quilmes 1L", "Botella de cerveza rubia Quilmes 1 litro",
+                        5500, 1, bebidas, restaurante, ing,
+                        item("Cerveza Quilmes 1L (u)", 1)),
+                crearProducto("Cerveza IPA 500ml", "Lata/botella de cerveza IPA 500ml",
+                        4800, 1, bebidas, restaurante, ing,
+                        item("Cerveza IPA 500ml (u)", 1)),
+                crearProducto("Vino Malbec 750ml", "Botella de vino tinto Malbec 750ml",
+                        11500, 1, bebidas, restaurante, ing,
+                        item("Vino Malbec 750ml (u)", 1))
         );
+    }
+
+    private record IngredienteReceta(String nombre, long cantidad) {}
+
+    private IngredienteReceta item(String nombre, long cantidad) {
+        return new IngredienteReceta(nombre, cantidad);
     }
 
     private Producto crearProducto(
@@ -205,7 +352,7 @@ public class DataSeeder {
             Categoria categoria,
             Restaurante restaurante,
             Map<String, Ingrediente> ingredientes,
-            String... nombresIngredientes) {
+            IngredienteReceta... receta) {
         Producto producto = new Producto();
         producto.setNombre(nombre);
         producto.setDescripcion(descripcion);
@@ -214,10 +361,10 @@ public class DataSeeder {
         producto.setCategoria(categoria);
         producto.setRestaurante(restaurante);
         List<ProductoIngrediente> relaciones = new ArrayList<>();
-        for (String nombreIngrediente : nombresIngredientes) {
+        for (IngredienteReceta r : receta) {
             ProductoIngrediente relacion = new ProductoIngrediente();
-            relacion.setIngrediente(ingredientes.get(nombreIngrediente));
-            relacion.setCantidad(1);
+            relacion.setIngrediente(ingredientes.get(r.nombre()));
+            relacion.setCantidad(r.cantidad());
             relaciones.add(relacion);
         }
         producto.setIngredientes(relaciones);
