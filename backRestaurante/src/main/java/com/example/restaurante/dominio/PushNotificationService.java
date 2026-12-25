@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import nl.martijndwars.webpush.Notification;
 import nl.martijndwars.webpush.PushService;
 import org.apache.http.HttpResponse;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.jose4j.lang.JoseException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,9 +20,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
-
+import nl.martijndwars.webpush.Encoding;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
+import java.security.Security;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +46,9 @@ public class PushNotificationService {
             @Value("${vapid.public.key:}") String publicKey,
             @Value("${vapid.private.key:}") String privateKey,
             @Value("${vapid.subject:mailto:admin@tuapp.com}") String subject) {
+        if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
+            Security.addProvider(new BouncyCastleProvider());
+        }
         this.subscriptionRepository = subscriptionRepository;
         this.publicKey = publicKey;
         this.privateKey = privateKey;
@@ -105,6 +110,7 @@ public class PushNotificationService {
 
         List<PushSubscription> subscriptions =
                 subscriptionRepository.findByRestauranteIdAndRolIn(restauranteId, roles);
+                logger.info("Push disparado: restauranteId={}, roles={}, suscripciones={}", restauranteId, roles, subscriptions.size());
         if (subscriptions.isEmpty()) {
             return;
         }
@@ -141,15 +147,20 @@ public class PushNotificationService {
                     subscription.getP256dh(),
                     subscription.getAuth(),
                     payload
-            ));
+            ), Encoding.AES128GCM);
             int statusCode = response.getStatusLine().getStatusCode();
+            logger.info("Push enviado a suscripción {}: HTTP {}", subscription.getId(), statusCode);
             if (statusCode == HttpStatus.GONE.value() || statusCode == HttpStatus.NOT_FOUND.value()) {
                 subscriptionRepository.deleteByEndpoint(subscription.getEndpoint());
             } else if (statusCode >= 400) {
+                String responseBody = response.getEntity() != null
+                        ? org.apache.http.util.EntityUtils.toString(response.getEntity())
+                        : "";
                 logger.warn(
-                        "El proveedor Push rechazó la notificación (HTTP {}) para la suscripción {}.",
+                        "El proveedor Push rechazó la notificación (HTTP {}) para la suscripción {}: {}",
                         statusCode,
-                        subscription.getId()
+                        subscription.getId(),
+                        responseBody
                 );
             }
         } catch (InterruptedException exception) {

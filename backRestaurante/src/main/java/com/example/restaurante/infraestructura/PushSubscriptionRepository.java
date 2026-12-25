@@ -2,6 +2,7 @@ package com.example.restaurante.infraestructura;
 
 import com.example.restaurante.entidades.PushSubscription;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
@@ -14,7 +15,7 @@ public interface PushSubscriptionRepository extends JpaRepository<PushSubscripti
     List<PushSubscription> findByRestauranteIdAndRol(Long restauranteId, String rol);
 
     List<PushSubscription> findByRestauranteIdAndRolIn(Long restauranteId, Collection<String> roles);
-
+    @Transactional
     long deleteByEndpoint(String endpoint);
 
     long deleteByEndpointAndUsuarioId(String endpoint, Long usuarioId);

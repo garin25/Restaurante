@@ -7,6 +7,7 @@ import com.example.restaurante.entidades.Usuario;
 import com.example.restaurante.entidades.enums.RolNombre;
 import com.example.restaurante.infraestructura.PushSubscriptionRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,9 +16,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.security.Security;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -70,6 +73,11 @@ class PushNotificationServiceTest {
                         && subscription.getP256dh().equals("p256dh-key")
                         && subscription.getAuth().equals("auth-key")
         ));
+    }
+
+    @Test
+    void constructor_registraProveedorBouncyCastle() {
+        assertNotNull(Security.getProvider(BouncyCastleProvider.PROVIDER_NAME));
     }
 
     @Test
