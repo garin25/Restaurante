@@ -4,7 +4,9 @@ const obtenerRegistroPush = async (): Promise<ServiceWorkerRegistration> => {
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     throw new Error('Este navegador no admite notificaciones Push.');
   }
-  return navigator.serviceWorker.register('/sw.js');
+  const registration = await navigator.serviceWorker.register('/sw.js');
+  await navigator.serviceWorker.ready;
+  return registration;
 };
 
 const convertirClavePublica = (clave: string): ArrayBuffer => {
@@ -27,26 +29,47 @@ export const obtenerSuscripcionPush = async (): Promise<PushSubscription | null>
 };
 
 export const activarNotificacionesPush = async (): Promise<PushSubscription> => {
-  const permission = await Notification.requestPermission();
+  let permission: NotificationPermission;
+  try {
+    permission = await Notification.requestPermission();
+  } catch {
+    throw new Error('No se pudo solicitar permiso para las notificaciones. Intentá nuevamente.');
+  }
   if (permission !== 'granted') {
     throw new Error('Necesitás permitir las notificaciones para activar las alertas.');
   }
 
   const registration = await obtenerRegistroPush();
-  let subscription = await registration.pushManager.getSubscription();
+  const existing = await registration.pushManager.getSubscription();
+  const { data } = await api.get<{ publicKey: string }>('/api/rest/push/public-key');
+  if (!data.publicKey) {
+    throw new Error('El servidor no tiene configuradas las claves Push.');
+  }
 
-  if (!subscription) {
-    const { data } = await api.get<{ publicKey: string }>('/api/rest/push/public-key');
-    if (!data.publicKey) {
-      throw new Error('El servidor no tiene configuradas las claves Push.');
+  if (existing) {
+    try {
+      await api.post('/api/rest/push/subscribe', existing.toJSON());
+      return existing;
+    } catch {
+      await existing.unsubscribe();
     }
+  }
+
+  let subscription: PushSubscription;
+  try {
     subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: convertirClavePublica(data.publicKey),
     });
+  } catch {
+    throw new Error('No se pudo crear la suscripción Push. Intentá nuevamente.');
   }
 
-  await api.post('/api/rest/push/subscribe', subscription.toJSON());
+  try {
+    await api.post('/api/rest/push/subscribe', subscription.toJSON());
+  } catch {
+    throw new Error('No se pudo registrar la suscripción en el servidor. Intentá nuevamente.');
+  }
   return subscription;
 };
 
@@ -55,8 +78,13 @@ export const desactivarNotificacionesPush = async (): Promise<void> => {
   const subscription = await registration.pushManager.getSubscription();
   if (!subscription) return;
 
-  await api.delete('/api/rest/push/unsubscribe', {
-    data: { endpoint: subscription.endpoint },
-  });
-  await subscription.unsubscribe();
+  try {
+    await api.delete('/api/rest/push/unsubscribe', {
+      data: { endpoint: subscription.endpoint },
+    });
+  } catch (error: unknown) {
+    console.warn('No se pudo quitar la suscripción Push del servidor; se limpiará localmente.', error);
+  } finally {
+    await subscription.unsubscribe();
+  }
 };

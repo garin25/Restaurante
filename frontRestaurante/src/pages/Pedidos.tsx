@@ -56,7 +56,9 @@ const Pedidos = () => {
         let cancelado = false;
         void obtenerSuscripcionPush()
             .then((subscription) => {
-                if (!cancelado) setPushActivo(subscription !== null);
+                const permisoConcedido = 'Notification' in window
+                    && Notification.permission === 'granted';
+                if (!cancelado) setPushActivo(subscription !== null && permisoConcedido);
             })
             .catch((error: unknown) => {
                 console.error('No se pudo consultar el estado de las notificaciones Push:', error);
