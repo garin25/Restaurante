@@ -1,5 +1,16 @@
 import { api } from '../api/axiosConfig';
 
+const formatearError = (error: unknown): string => {
+  if (error instanceof Error) {
+    const axiosErr = error as Error & { response?: { status?: number; data?: unknown } };
+    if (axiosErr.response) {
+      return `HTTP ${axiosErr.response.status}: ${JSON.stringify(axiosErr.response.data)}`;
+    }
+    return `${error.name}: ${error.message}`;
+  }
+  return String(error);
+};
+
 const obtenerRegistroPush = async (): Promise<ServiceWorkerRegistration> => {
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     throw new Error('Este navegador no admite notificaciones Push.');
@@ -32,10 +43,12 @@ export const activarNotificacionesPush = async (): Promise<PushSubscription> => 
   let permission: NotificationPermission;
   try {
     permission = await Notification.requestPermission();
-  } catch {
+  } catch (error) {
+    alert(`Error en requestPermission:\n${formatearError(error)}`);
     throw new Error('No se pudo solicitar permiso para las notificaciones. Intentá nuevamente.');
   }
   if (permission !== 'granted') {
+    alert(`Permiso devuelto por el navegador: ${permission}`);
     throw new Error('Necesitás permitir las notificaciones para activar las alertas.');
   }
 
@@ -50,7 +63,8 @@ export const activarNotificacionesPush = async (): Promise<PushSubscription> => 
     try {
       await api.post('/api/rest/push/subscribe', existing.toJSON());
       return existing;
-    } catch {
+    } catch (error) {
+      alert(`Error reenviando existing al backend:\n${formatearError(error)}`);
       await existing.unsubscribe();
     }
   }
@@ -61,13 +75,15 @@ export const activarNotificacionesPush = async (): Promise<PushSubscription> => 
       userVisibleOnly: true,
       applicationServerKey: convertirClavePublica(data.publicKey),
     });
-  } catch {
+  } catch (error) {
+    alert(`Error en pushManager.subscribe:\n${formatearError(error)}`);
     throw new Error('No se pudo crear la suscripción Push. Intentá nuevamente.');
   }
 
   try {
     await api.post('/api/rest/push/subscribe', subscription.toJSON());
-  } catch {
+  } catch (error) {
+    alert(`Error en POST /api/rest/push/subscribe:\n${formatearError(error)}`);
     throw new Error('No se pudo registrar la suscripción en el servidor. Intentá nuevamente.');
   }
   return subscription;
