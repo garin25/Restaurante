@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Minus, Plus, ShoppingBag, UtensilsCrossed, X } from 'lucide-react';
+import { CreditCard, Minus, Plus, ShoppingBag, UtensilsCrossed, X } from 'lucide-react';
 import { useCarrito } from '../hooks/useCarrito';
 import {
     useCartaPublica,
     useCartaQR,
+    usePagarPedido,
     useSolicitarCuentaMesa,
     useSeguimientoPedidosPorMesa,
 } from '../hooks/useCartaQR';
@@ -252,6 +253,30 @@ const ResumenCuentaMesa = ({
     </div>
 );
 
+const AccionPagoPedido = ({ pedidoId, pagado }: { pedidoId: number; pagado: boolean }) => {
+    const pagarPedidoMutation = usePagarPedido();
+
+    if (pagado) {
+        return (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-emerald-800">
+                Pagado
+            </span>
+        );
+    }
+
+    return (
+        <button
+            type="button"
+            disabled={pagarPedidoMutation.isPending}
+            onClick={() => pagarPedidoMutation.mutate(pedidoId)}
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-sky-600 px-3 py-2 text-sm font-bold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+            <CreditCard className="h-4 w-4" />
+            {pagarPedidoMutation.isPending ? 'Preparando pago...' : 'Pagar con Mercado Pago'}
+        </button>
+    );
+};
+
 const SeguimientoPedidosMesa = ({
     restauranteId,
     numeroMesa,
@@ -321,6 +346,9 @@ const SeguimientoPedidosMesa = ({
                                         Demora estimada: ~{pedido.minutosDemoraEstimada ?? 15} min
                                     </p>
                                 )}
+                            </div>
+                            <div className="flex justify-end">
+                                <AccionPagoPedido pedidoId={pedido.id} pagado={pedido.pagado} />
                             </div>
                         </article>
                     );
@@ -540,6 +568,9 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
                                                     Demora estimada: ~{pedido.minutosDemoraEstimada ?? 15} min
                                                 </p>
                                             )}
+                                        </div>
+                                        <div className="flex justify-end">
+                                            <AccionPagoPedido pedidoId={pedido.id} pagado={pedido.pagado} />
                                         </div>
                                     </div>
                                 );

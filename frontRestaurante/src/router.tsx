@@ -51,6 +51,10 @@ export const router = createBrowserRouter([
             element: <DashboardAdmin />,
           },
           {
+            path: 'admin',
+            element: <DashboardAdmin />,
+          },
+          {
             path: 'platos',
             element: <Platos />,
           },

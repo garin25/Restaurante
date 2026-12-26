@@ -32,6 +32,7 @@ class PedidoMesaActivaResponseTest {
         pedido.setFechaEnCocina(fechaEnCocina);
         pedido.setPrecioFinal(2400.0);
         pedido.setCuentaSolicitada(true);
+        pedido.setPagado(true);
         pedido.setDetalles(List.of(detalle));
 
         PedidoMesaActivaResponse response = PedidoMesaActivaResponse.desde(pedido);
@@ -39,6 +40,7 @@ class PedidoMesaActivaResponseTest {
         assertEquals(2400.0, response.precioFinal());
         assertEquals(fechaEnCocina, response.fechaEnCocina());
         assertEquals(true, response.cuentaSolicitada());
+        assertEquals(true, response.pagado());
         assertEquals(1200.0, response.detalles().get(0).precioUnitario());
         assertEquals(2400.0, response.detalles().get(0).subtotal());
     }

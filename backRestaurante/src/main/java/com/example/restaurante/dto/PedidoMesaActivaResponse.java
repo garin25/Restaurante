@@ -13,6 +13,7 @@ public record PedidoMesaActivaResponse(
         Integer minutosDemoraEstimada,
         Double precioFinal,
         boolean cuentaSolicitada,
+        boolean pagado,
         List<Detalle> detalles
 ) {
     public static PedidoMesaActivaResponse desde(Pedido pedido) {
@@ -23,6 +24,7 @@ public record PedidoMesaActivaResponse(
                 pedido.getMinutosDemoraEstimada(),
                 pedido.getPrecioFinal(),
                 pedido.isCuentaSolicitada(),
+                pedido.isPagado(),
                 pedido.getDetalles().stream()
                         .map(detalle -> new Detalle(
                                 detalle.getId(),

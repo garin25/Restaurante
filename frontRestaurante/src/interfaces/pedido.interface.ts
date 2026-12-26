@@ -17,6 +17,7 @@ export interface Pedido {
     numeroMesa?: number | null;
     sesionMesaId?: string | null;
     cuentaSolicitada?: boolean;
+    pagado?: boolean;
     minutosDemoraEstimada?: number;
     usuario?: {
         id?: number;
@@ -31,6 +32,7 @@ export interface PedidoSeguimientoMesa {
     minutosDemoraEstimada?: number;
     precioFinal?: number | null;
     cuentaSolicitada?: boolean;
+    pagado: boolean;
     detalles: Array<{
         id: number;
         cantidad: number;

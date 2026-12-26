@@ -5,8 +5,10 @@ import com.example.restaurante.entidades.estado.EstadoPedido;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -39,6 +41,17 @@ public interface RepositorioPedido extends JpaRepository<Pedido, Long> {
     Optional<Pedido> findByIdAndRestauranteId(
             @Param("id") Long id,
             @Param("restauranteId") Long restauranteId);
+
+    @Modifying
+    @Transactional
+    @Query("""
+            UPDATE Pedido p
+            SET p.pagado = true
+            WHERE p.id = :id
+              AND p.restaurante.id = :restauranteId
+              AND p.pagado = false
+            """)
+    int marcarComoPagado(@Param("id") Long id, @Param("restauranteId") Long restauranteId);
 
     @Query("""
             SELECT DISTINCT p

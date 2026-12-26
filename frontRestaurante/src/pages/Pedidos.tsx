@@ -236,6 +236,7 @@ const Pedidos = () => {
                             minutosDemoraEstimada: pedidoActualizado.minutosDemoraEstimada,
                             precioFinal: pedidoActualizado.precioFinal,
                             cuentaSolicitada: pedidoActualizado.cuentaSolicitada,
+                            pagado: pedidoActualizado.pagado ?? false,
                             detalles: pedidoActualizado.detalles.map((detalle) => ({
                                 id: detalle.id,
                                 cantidad: detalle.cantidad,

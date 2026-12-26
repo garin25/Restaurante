@@ -1,7 +1,10 @@
 package com.example.restaurante.entidades;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
 import java.security.SecureRandom;
 import java.text.Normalizer;
@@ -36,6 +39,29 @@ public class Restaurante {
     private String tipografia;
 
     private boolean activo = true;
+
+    @JsonIgnore
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @Column(columnDefinition = "TEXT")
+    private String mpAccessToken;
+
+    @JsonIgnore
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @Column(columnDefinition = "TEXT")
+    private String mpRefreshToken;
+
+    @JsonIgnore
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private String mpUserId;
+
+    @JsonIgnore
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean mpConectado = false;
 
     @PrePersist
     protected void prePersist() {

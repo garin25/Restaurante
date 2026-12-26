@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Area,
@@ -12,7 +12,7 @@ import {
   YAxis,
 } from 'recharts';
 import { AlertTriangle, BarChart3, Package, Palette, Plus, Search, ShoppingBag, Wallet } from 'lucide-react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { api } from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
@@ -21,9 +21,12 @@ import { obtenerTipoIngredienteUI } from '../utils/tipoIngredienteUI';
 import type { Ingrediente } from '../interfaces/ingrediente.interface';
 import {
   actualizarPersonalizacionRequest,
+  conectarMercadoPagoRequest,
   consultaIngredientes,
+  consultaEstadoMercadoPago,
   consultaMetricasAdmin,
   consultaMiRestaurante,
+  desconectarMercadoPagoRequest,
   subirImagenRequest,
 } from '../api/consultas';
 import type { PersonalizacionRestaurante } from '../interfaces/restaurante.interface';
@@ -65,12 +68,35 @@ export const DashboardAdmin = () => {
   const [cantidades, setCantidades] = useState<Record<number, string>>({});
   const [personalizacionEditada, setPersonalizacionEditada] = useState<PersonalizacionRestaurante | null>(null);
   const [subiendoLogo, setSubiendoLogo] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const resultadoMercadoPago = searchParams.get('mp');
+  const avisoMercadoPagoMostrado = useRef<string | null>(null);
   const restauranteId = user?.restauranteId;
   const esAdmin = user?.rolPrincipal === 'ROLE_ADMIN';
 
   const metricasQuery = useQuery(consultaMetricasAdmin(restauranteId, esAdmin));
   const ingredientesQuery = useQuery(consultaIngredientes(restauranteId, esAdmin));
   const restauranteQuery = useQuery(consultaMiRestaurante(restauranteId, esAdmin));
+  const mercadoPagoQuery = useQuery(consultaEstadoMercadoPago(restauranteId, esAdmin));
+
+  useEffect(() => {
+    if (resultadoMercadoPago !== 'ok' && resultadoMercadoPago !== 'error') return;
+
+    if (avisoMercadoPagoMostrado.current !== resultadoMercadoPago) {
+      if (resultadoMercadoPago === 'ok') {
+        toast.success('Mercado Pago conectado correctamente');
+      } else {
+        toast.error('No se pudo conectar Mercado Pago');
+      }
+      avisoMercadoPagoMostrado.current = resultadoMercadoPago;
+    }
+
+    setSearchParams((params) => {
+      const nextParams = new URLSearchParams(params);
+      nextParams.delete('mp');
+      return nextParams;
+    }, { replace: true });
+  }, [resultadoMercadoPago, setSearchParams]);
 
   const personalizacion: PersonalizacionRestaurante = personalizacionEditada ?? {
     logoUrl: restauranteQuery.data?.logoUrl ?? null,
@@ -104,6 +130,34 @@ export const DashboardAdmin = () => {
     },
     onError: (error: unknown) => {
       toast.error(extraerMensajeError(error, 'No se pudo reponer el stock'));
+    },
+  });
+
+  const conectarMercadoPagoMutation = useMutation({
+    mutationFn: async () => {
+      const url = await conectarMercadoPagoRequest();
+      if (!url) throw new Error('El backend no devolvió la URL de autorización.');
+      return url;
+    },
+    onSuccess: (url) => {
+      window.location.href = url;
+    },
+    onError: (error: unknown) => {
+      toast.error(extraerMensajeError(error, 'No se pudo iniciar la conexión con Mercado Pago'));
+    },
+  });
+
+  const desconectarMercadoPagoMutation = useMutation({
+    mutationFn: desconectarMercadoPagoRequest,
+    onSuccess: () => {
+      queryClient.setQueryData(['mercadopago-estado', restauranteId], {
+        conectado: false,
+        userId: null,
+      });
+      toast.success('Mercado Pago desconectado');
+    },
+    onError: (error: unknown) => {
+      toast.error(extraerMensajeError(error, 'No se pudo desconectar Mercado Pago'));
     },
   });
 
@@ -173,6 +227,61 @@ export const DashboardAdmin = () => {
         <h1 className="text-3xl font-bold text-slate-900 md:font-semibold">Panel del restaurante</h1>
         <p className="text-slate-500">Revisá el rendimiento y mantené el inventario al día.</p>
       </header>
+
+      <section
+        aria-labelledby="mercadopago-title"
+        className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="flex items-center gap-3">
+          <span className="rounded-xl bg-sky-50 p-2.5 text-sky-700">
+            <Wallet className="h-5 w-5" />
+          </span>
+          <div>
+            <h2 id="mercadopago-title" className="font-bold text-slate-900">Mercado Pago</h2>
+            <p className="text-sm text-slate-500">Conectá la cuenta que recibirá los pagos.</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {mercadoPagoQuery.isLoading ? (
+            <span role="status" className="text-sm text-slate-500">Consultando estado...</span>
+          ) : mercadoPagoQuery.isError ? (
+            <>
+              <span role="alert" className="text-sm text-red-700">No se pudo consultar el estado.</span>
+              <button
+                type="button"
+                onClick={() => void mercadoPagoQuery.refetch()}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                Reintentar
+              </button>
+            </>
+          ) : mercadoPagoQuery.data?.conectado ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1.5 text-sm font-semibold text-emerald-800">
+                <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                Conectado
+              </span>
+              <button
+                type="button"
+                disabled={desconectarMercadoPagoMutation.isPending}
+                onClick={() => desconectarMercadoPagoMutation.mutate()}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {desconectarMercadoPagoMutation.isPending ? 'Desconectando...' : 'Desconectar'}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={conectarMercadoPagoMutation.isPending}
+              onClick={() => conectarMercadoPagoMutation.mutate()}
+              className="rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {conectarMercadoPagoMutation.isPending ? 'Conectando...' : 'Conectar Mercado Pago'}
+            </button>
+          )}
+        </div>
+      </section>
 
       <div className="no-scrollbar flex min-w-0 gap-2 overflow-x-auto border-b border-slate-200" role="tablist" aria-label="Secciones del dashboard">
         <button

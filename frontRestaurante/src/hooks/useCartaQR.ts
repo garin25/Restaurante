@@ -4,6 +4,7 @@ import {
     consultaCartaPublica,
     consultaPedidosActivosPorMesa,
     confirmarPedidoPublicoRequest,
+    pagarPedidoRequest,
     solicitarCuentaMesaRequest,
 } from '../api/consultas';
 import type { ItemCarrito } from '../interfaces/carta.interface';
@@ -122,6 +123,16 @@ export const useSolicitarCuentaMesa = (
         },
     });
 };
+
+export const usePagarPedido = () => useMutation({
+    mutationFn: pagarPedidoRequest,
+    onSuccess: (initPoint) => {
+        window.location.href = initPoint;
+    },
+    onError: (err: unknown) => {
+        toast.error(extraerMensajeError(err, 'No se pudo iniciar el pago con Mercado Pago'));
+    },
+});
 
 export const useCartaQR = ({
     restauranteId,

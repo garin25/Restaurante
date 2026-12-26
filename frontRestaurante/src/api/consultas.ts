@@ -49,6 +49,35 @@ export const consultaMiRestaurante = (restauranteId?: number | null, enabled = t
         },
     });
 
+export interface EstadoMercadoPago {
+    conectado: boolean;
+    userId: string | null;
+}
+
+export const consultaEstadoMercadoPago = (restauranteId?: number | null, enabled = true) =>
+    queryOptions({
+        queryKey: ['mercadopago-estado', restauranteId],
+        enabled: enabled && !!restauranteId,
+        queryFn: async () => {
+            const response = await api.get<EstadoMercadoPago>('/api/rest/admin/mercadopago/estado');
+            return response.data;
+        },
+    });
+
+export const conectarMercadoPagoRequest = async (): Promise<string> => {
+    const response = await api.get<{ url: string }>('/api/rest/admin/mercadopago/conectar');
+    return response.data.url;
+};
+
+export const desconectarMercadoPagoRequest = async (): Promise<void> => {
+    await api.delete('/api/rest/admin/mercadopago/desconectar');
+};
+
+export const pagarPedidoRequest = async (pedidoId: number): Promise<string> => {
+    const response = await api.post<{ initPoint: string }>(`/api/rest/pedidos/${pedidoId}/pagar`);
+    return response.data.initPoint;
+};
+
 export const actualizarPersonalizacionRequest = async (personalizacion: PersonalizacionRestaurante) => {
     const response = await api.put<MiRestauranteResponse>(
         '/api/rest/mi-restaurante/personalizacion',

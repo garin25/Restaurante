@@ -1,0 +1,117 @@
+package com.example.restaurante.presentacion;
+
+import com.example.restaurante.dominio.MercadoPagoService;
+import com.example.restaurante.dominio.ServicioLoginImpl;
+import com.example.restaurante.entidades.Usuario;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.net.URI;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/rest")
+public class MercadoPagoController {
+
+    private final MercadoPagoService mercadoPagoService;
+    private final ServicioLoginImpl servicioLogin;
+    private final String frontendUrl;
+
+    public MercadoPagoController(
+            MercadoPagoService mercadoPagoService,
+            ServicioLoginImpl servicioLogin,
+            @Value("${mercadopago.frontend-url}") String frontendUrl) {
+        this.mercadoPagoService = mercadoPagoService;
+        this.servicioLogin = servicioLogin;
+        this.frontendUrl = frontendUrl;
+    }
+
+    @GetMapping("/admin/mercadopago/conectar")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, String>> conectar(Authentication authentication) {
+        Long restauranteId = obtenerRestaurante(authentication).getId();
+        return ResponseEntity.ok(Map.of("url", mercadoPagoService.crearUrlAutorizacion(restauranteId)));
+    }
+
+    @GetMapping("/admin/mercadopago/estado")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<MercadoPagoService.EstadoMercadoPago> obtenerEstado(Authentication authentication) {
+        Long restauranteId = obtenerRestaurante(authentication).getId();
+        return ResponseEntity.ok(mercadoPagoService.obtenerEstado(restauranteId));
+    }
+
+    @DeleteMapping("/admin/mercadopago/desconectar")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> desconectar(Authentication authentication) {
+        Long restauranteId = obtenerRestaurante(authentication).getId();
+        mercadoPagoService.desconectar(restauranteId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/mercadopago/callback")
+    public ResponseEntity<Void> callback(
+            @RequestParam(required = false) String code,
+            @RequestParam(required = false) String state,
+            @RequestParam(required = false) String error) {
+        boolean conectado = error == null && mercadoPagoService.procesarCallback(code, state);
+        String resultado = conectado ? "ok" : "error";
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(URI.create(normalizarFrontendUrl() + "/admin?mp=" + resultado))
+                .build();
+    }
+
+    @PostMapping("/pedidos/{pedidoId}/pagar")
+    public ResponseEntity<Map<String, String>> pagarPedido(@PathVariable Long pedidoId) {
+        return ResponseEntity.ok(Map.of("initPoint", mercadoPagoService.crearPreferencia(pedidoId)));
+    }
+
+    @PostMapping("/mercadopago/webhook")
+    public ResponseEntity<Void> webhook(
+            @RequestParam Long restauranteId,
+            @RequestParam(name = "data.id", required = false) String paymentId,
+            @RequestParam(required = false) String id,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String topic,
+            @RequestBody(required = false) JsonNode body) {
+        if ((type != null && !"payment".equalsIgnoreCase(type))
+                || (topic != null && !"payment".equalsIgnoreCase(topic))) {
+            return ResponseEntity.noContent().build();
+        }
+        String idPago = paymentId != null ? paymentId : id;
+        if (idPago == null && body != null) {
+            JsonNode dataId = body.path("data").path("id");
+            if (!dataId.isMissingNode() && !dataId.isNull()) {
+                idPago = dataId.asText();
+            }
+        }
+        if (idPago != null && idPago.matches("\\d+")) {
+            mercadoPagoService.procesarWebhook(restauranteId, idPago);
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    private Usuario obtenerRestaurante(Authentication authentication) {
+        Usuario usuario = servicioLogin.findByUsername(authentication.getName())
+                .orElseThrow(() -> new IllegalStateException("Usuario autenticado no encontrado."));
+        if (usuario.getRestaurante() == null) {
+            throw new IllegalStateException("El usuario no pertenece a ningún restaurante.");
+        }
+        return usuario;
+    }
+
+    private String normalizarFrontendUrl() {
+        return frontendUrl.endsWith("/") ? frontendUrl.substring(0, frontendUrl.length() - 1) : frontendUrl;
+    }
+}
