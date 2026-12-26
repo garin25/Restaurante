@@ -38,7 +38,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/public/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/rest/public/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/rest/push/public-key").permitAll()
-                        .requestMatchers("/api/rest/admin/mercadopago/**").hasRole("ADMIN")
+                        .requestMatchers("/api/rest/admin/mercadopago/**").hasAuthority("ROLE_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/rest/mercadopago/callback").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/rest/mercadopago/webhook").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/rest/pedidos/*/pagar").permitAll()

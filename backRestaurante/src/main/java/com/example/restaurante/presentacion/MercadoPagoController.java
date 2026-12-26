@@ -38,23 +38,23 @@ public class MercadoPagoController {
     }
 
     @GetMapping("/admin/mercadopago/conectar")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<Map<String, String>> conectar(Authentication authentication) {
-        Long restauranteId = obtenerRestaurante(authentication).getId();
+        Long restauranteId = obtenerRestauranteId(authentication);
         return ResponseEntity.ok(Map.of("url", mercadoPagoService.crearUrlAutorizacion(restauranteId)));
     }
 
     @GetMapping("/admin/mercadopago/estado")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<MercadoPagoService.EstadoMercadoPago> obtenerEstado(Authentication authentication) {
-        Long restauranteId = obtenerRestaurante(authentication).getId();
+        Long restauranteId = obtenerRestauranteId(authentication);
         return ResponseEntity.ok(mercadoPagoService.obtenerEstado(restauranteId));
     }
 
     @DeleteMapping("/admin/mercadopago/desconectar")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<Void> desconectar(Authentication authentication) {
-        Long restauranteId = obtenerRestaurante(authentication).getId();
+        Long restauranteId = obtenerRestauranteId(authentication);
         mercadoPagoService.desconectar(restauranteId);
         return ResponseEntity.noContent().build();
     }
@@ -104,13 +104,13 @@ public class MercadoPagoController {
         return ResponseEntity.noContent().build();
     }
 
-    private Usuario obtenerRestaurante(Authentication authentication) {
+    private Long obtenerRestauranteId(Authentication authentication) {
         Usuario usuario = servicioLogin.findByUsername(authentication.getName())
                 .orElseThrow(() -> new IllegalStateException("Usuario autenticado no encontrado."));
         if (usuario.getRestaurante() == null) {
             throw new IllegalStateException("El usuario no pertenece a ningún restaurante.");
         }
-        return usuario;
+        return usuario.getRestaurante().getId();
     }
 
     private String normalizarFrontendUrl() {

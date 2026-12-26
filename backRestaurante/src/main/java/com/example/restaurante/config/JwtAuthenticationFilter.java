@@ -4,8 +4,10 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import io.jsonwebtoken.JwtException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -13,11 +15,15 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    private static final Logger logger = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
@@ -33,46 +39,53 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         // 1. Buscamos el token en la cabecera "Authorization"
         final String token = getTokenFromRequest(request);
-        String username = null;
-
-        // Si no hay token, lo dejamos pasar
         if (token == null) {
             filterChain.doFilter(request, response);
             return;
         }
 
         try {
-            // 2. Extraemos el usuario del token (AQUÍ puede explotar si el token está vencido)
-            username = jwtService.getUsernameFromToken(token);
-        } catch (Exception e) {
-            // Si el token está vencido o es inválido, mostramos el error en consola
-            // pero dejamos que siga sin autenticar (Spring Security lo bloqueará con un 403 si la ruta lo requiere,
-            // pero no romperá el login público).
-            System.out.println("Error procesando el token: " + e.getMessage());
-        }
+            String username = jwtService.getUsernameFromToken(token);
+            if (!StringUtils.hasText(username)) {
+                responderTokenInvalido(response, "El JWT no contiene un subject válido.", null);
+                return;
+            }
+            if (SecurityContextHolder.getContext().getAuthentication() == null) {
+                UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+                if (!jwtService.isTokenValid(token, userDetails)) {
+                    responderTokenInvalido(response, "El JWT venció o no coincide con el usuario.", null);
+                    return;
+                }
 
-        // 3. Si hay usuario y aún no está autenticado
-        if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-
-            UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-
-            // 4. Si el token es válido, lo registramos
-            if (jwtService.isTokenValid(token, userDetails)) {
                 UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                         userDetails,
                         null,
                         userDetails.getAuthorities()
                 );
-
                 authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
-                // Guardamos la sesión
-                SecurityContextHolder.getContext().setAuthentication(authToken);
+                var securityContext = SecurityContextHolder.createEmptyContext();
+                securityContext.setAuthentication(authToken);
+                SecurityContextHolder.setContext(securityContext);
             }
+        } catch (JwtException | IllegalArgumentException | AuthenticationException exception) {
+            responderTokenInvalido(response, "No se pudo validar el JWT.", exception);
+            return;
         }
 
-        // Le dice a Spring: "Ya terminé de revisar el token, deja que la petición siga hacia el Controlador"
         filterChain.doFilter(request, response);
+    }
+
+    private void responderTokenInvalido(
+            HttpServletResponse response,
+            String mensaje,
+            Exception exception) throws IOException {
+        if (exception == null) {
+            logger.warn(mensaje);
+        } else {
+            logger.warn(mensaje, exception);
+        }
+        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token de autenticación inválido o vencido.");
     }
 
     // Método auxiliar para limpiar la palabra "Bearer " del token

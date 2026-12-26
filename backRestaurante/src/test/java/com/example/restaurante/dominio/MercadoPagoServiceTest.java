@@ -12,8 +12,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class MercadoPagoServiceTest {
@@ -78,6 +80,18 @@ class MercadoPagoServiceTest {
         assertEquals("access-token", servicio.textoRequerido(respuesta, "access_token"));
         assertEquals("refresh-token", servicio.textoRequerido(respuesta, "refresh_token"));
         assertEquals("12345", servicio.textoRequerido(respuesta, "user_id"));
+    }
+
+    @Test
+    void unRestauranteSinMercadoPagoTieneEstadoDesconectado() {
+        Restaurante restaurante = new Restaurante();
+        restaurante.setId(4L);
+        when(repositorioRestaurante.findById(4L)).thenReturn(Optional.of(restaurante));
+
+        assertEquals(
+                new MercadoPagoService.EstadoMercadoPago(false, null),
+                servicio.obtenerEstado(4L)
+        );
     }
 
     @Test
