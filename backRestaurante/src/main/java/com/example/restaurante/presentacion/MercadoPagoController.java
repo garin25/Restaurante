@@ -3,7 +3,6 @@ package com.example.restaurante.presentacion;
 import com.example.restaurante.dominio.MercadoPagoService;
 import com.example.restaurante.dominio.ServicioLoginImpl;
 import com.example.restaurante.entidades.Usuario;
-import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -84,16 +83,19 @@ public class MercadoPagoController {
             @RequestParam(required = false) String id,
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String topic,
-            @RequestBody(required = false) JsonNode body) {
+            @RequestBody(required = false) Map<String, Object> body) {
         if ((type != null && !"payment".equalsIgnoreCase(type))
                 || (topic != null && !"payment".equalsIgnoreCase(topic))) {
             return ResponseEntity.noContent().build();
         }
         String idPago = paymentId != null ? paymentId : id;
         if (idPago == null && body != null) {
-            JsonNode dataId = body.path("data").path("id");
-            if (!dataId.isMissingNode() && !dataId.isNull()) {
-                idPago = dataId.asText();
+            Object data = body.get("data");
+            if (data instanceof Map<?, ?> dataMap) {
+                Object idNotificacion = dataMap.get("id");
+                if (idNotificacion != null) {
+                    idPago = String.valueOf(idNotificacion);
+                }
             }
         }
         if (idPago != null && idPago.matches("\\d+")) {

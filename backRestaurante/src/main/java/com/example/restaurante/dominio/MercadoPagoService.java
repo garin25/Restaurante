@@ -6,10 +6,10 @@ import com.example.restaurante.entidades.Restaurante;
 import com.example.restaurante.entidades.enums.RolNombre;
 import com.example.restaurante.infraestructura.RepositorioPedido;
 import com.example.restaurante.infraestructura.RepositorioRestaurante;
-import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -18,8 +18,8 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.http.HttpStatus;
 
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
@@ -45,6 +45,8 @@ public class MercadoPagoService {
     private static final String API_URL = "https://api.mercadopago.com";
     private static final int GCM_IV_LENGTH = 12;
     private static final int STATE_TTL_SECONDS = 600;
+    private static final ParameterizedTypeReference<Map<String, Object>> MAP_TYPE =
+            new ParameterizedTypeReference<>() {};
 
     private final RepositorioRestaurante repositorioRestaurante;
     private final RepositorioPedido repositorioPedido;
@@ -115,7 +117,7 @@ public class MercadoPagoService {
 
         try {
             requerirConfiguracionOAuth();
-            JsonNode respuesta = restClient.post()
+            Map<String, Object> respuesta = restClient.post()
                     .uri(API_URL + "/oauth/token")
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of(
@@ -126,7 +128,7 @@ public class MercadoPagoService {
                             "redirect_uri", redirectUri
                     ))
                     .retrieve()
-                    .body(JsonNode.class);
+                    .body(MAP_TYPE);
 
             String accessToken = textoRequerido(respuesta, "access_token");
             String refreshToken = textoRequerido(respuesta, "refresh_token");
@@ -218,13 +220,13 @@ public class MercadoPagoService {
         );
 
         try {
-            JsonNode respuesta = restClient.post()
+            Map<String, Object> respuesta = restClient.post()
                     .uri(API_URL + "/checkout/preferences")
                     .contentType(MediaType.APPLICATION_JSON)
                     .header("Authorization", "Bearer " + descifrarToken(restaurante.getMpAccessToken()))
                     .body(body)
                     .retrieve()
-                    .body(JsonNode.class);
+                    .body(MAP_TYPE);
             return textoRequerido(respuesta, "init_point");
         } catch (RestClientException | IllegalStateException exception) {
             logger.error("Mercado Pago rechazó la preferencia del pedido {}.", pedidoId, exception);
@@ -241,13 +243,13 @@ public class MercadoPagoService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El restaurante no tiene Mercado Pago conectado.");
         }
 
-        JsonNode pago;
+        Map<String, Object> pago;
         try {
             pago = restClient.get()
                     .uri(API_URL + "/v1/payments/" + paymentId)
                     .header("Authorization", "Bearer " + descifrarToken(restaurante.getMpAccessToken()))
                     .retrieve()
-                    .body(JsonNode.class);
+                    .body(MAP_TYPE);
         } catch (RestClientException exception) {
             logger.error("No se pudo consultar el pago {} recibido por webhook.", paymentId, exception);
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "No se pudo consultar el pago en Mercado Pago.");
@@ -398,7 +400,7 @@ public class MercadoPagoService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Restaurante no encontrado."));
     }
 
-    private String textoRequerido(JsonNode json, String campo) {
+    String textoRequerido(Map<String, Object> json, String campo) {
         String valor = textoOpcional(json, campo);
         if (!StringUtils.hasText(valor)) {
             throw new IllegalStateException("Mercado Pago no devolvió el campo requerido " + campo + ".");
@@ -406,18 +408,29 @@ public class MercadoPagoService {
         return valor;
     }
 
-    private String textoOpcional(JsonNode json, String campo) {
-        JsonNode valor = json == null ? null : json.get(campo);
-        return valor == null || valor.isNull() ? null : valor.asText();
+    private String textoOpcional(Map<String, Object> json, String campo) {
+        Object valor = json == null ? null : json.get(campo);
+        return valor instanceof String || valor instanceof Number ? String.valueOf(valor) : null;
     }
 
-    private boolean montoCoincide(JsonNode pago, Pedido pedido) {
-        JsonNode monto = pago.get("transaction_amount");
-        if (monto == null || monto.isNull() || pedido.getPrecioFinal() == null) {
+    private boolean montoCoincide(Map<String, Object> pago, Pedido pedido) {
+        BigDecimal monto = decimalOpcional(pago.get("transaction_amount"));
+        if (monto == null || pedido.getPrecioFinal() == null) {
             return false;
         }
         return "ARS".equals(textoOpcional(pago, "currency_id"))
-                && monto.decimalValue().compareTo(BigDecimal.valueOf(pedido.getPrecioFinal())) == 0;
+                && monto.compareTo(BigDecimal.valueOf(pedido.getPrecioFinal())) == 0;
+    }
+
+    private BigDecimal decimalOpcional(Object valor) {
+        if (!(valor instanceof Number) && !(valor instanceof String)) {
+            return null;
+        }
+        try {
+            return new BigDecimal(valor.toString());
+        } catch (NumberFormatException exception) {
+            return null;
+        }
     }
 
     private String quitarBarraFinal(String url) {

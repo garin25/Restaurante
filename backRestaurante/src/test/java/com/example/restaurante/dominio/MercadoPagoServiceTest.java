@@ -11,6 +11,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -63,6 +65,19 @@ class MercadoPagoServiceTest {
 
         assertEquals(42L, servicio.validarState(state));
         assertNull(servicio.validarState(stateAlterado));
+    }
+
+    @Test
+    void leeLosCamposOAuthDesdeUnMapaInclusoConUserIdNumerico() {
+        Map<String, Object> respuesta = Map.of(
+                "access_token", "access-token",
+                "refresh_token", "refresh-token",
+                "user_id", 12345L
+        );
+
+        assertEquals("access-token", servicio.textoRequerido(respuesta, "access_token"));
+        assertEquals("refresh-token", servicio.textoRequerido(respuesta, "refresh_token"));
+        assertEquals("12345", servicio.textoRequerido(respuesta, "user_id"));
     }
 
     @Test
