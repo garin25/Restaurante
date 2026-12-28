@@ -465,14 +465,20 @@ const SeguimientoPedidosMesa = ({
                     />
                 )}
             {!isLoading && !isError && (
-                <ResumenCuentaMesa
-                    itemsCuenta={itemsCuenta}
-                    totalCuenta={totalCuenta}
-                    cuentaSolicitada={cuentaSolicitada}
-                    hayPedidoListo={hayPedidoListo}
-                    solicitandoCuenta={solicitarCuentaMutation.isPending}
-                    solicitarCuenta={() => solicitarCuentaMutation.mutate()}
-                />
+                pedidosActivosMesa.some((pedido) => !pedido.pagado) ? (
+                    <ResumenCuentaMesa
+                        itemsCuenta={itemsCuenta}
+                        totalCuenta={totalCuenta}
+                        cuentaSolicitada={cuentaSolicitada}
+                        hayPedidoListo={hayPedidoListo}
+                        solicitandoCuenta={solicitarCuentaMutation.isPending}
+                        solicitarCuenta={() => solicitarCuentaMutation.mutate()}
+                    />
+                ) : pedidosActivosMesa.length > 0 ? (
+                    <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center font-semibold text-emerald-800">
+                        Todo pago — ¡Gracias por tu visita!
+                    </p>
+                ) : null
             )}
         </section>
     );
@@ -665,14 +671,20 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
                                     totalPendiente={obtenerTotalPendienteMesa(pedidosActivosMesa)}
                                 />
                             )}
-                        <ResumenCuentaMesa
-                            itemsCuenta={itemsCuenta}
-                            totalCuenta={totalCuenta}
-                            cuentaSolicitada={cuentaSolicitada}
-                            hayPedidoListo={hayPedidoListo}
-                            solicitandoCuenta={solicitarCuentaMutation.isPending}
-                            solicitarCuenta={() => solicitarCuentaMutation.mutate()}
-                        />
+                        {pedidosActivosMesa.some((pedido) => !pedido.pagado) ? (
+                            <ResumenCuentaMesa
+                                itemsCuenta={itemsCuenta}
+                                totalCuenta={totalCuenta}
+                                cuentaSolicitada={cuentaSolicitada}
+                                hayPedidoListo={hayPedidoListo}
+                                solicitandoCuenta={solicitarCuentaMutation.isPending}
+                                solicitarCuenta={() => solicitarCuentaMutation.mutate()}
+                            />
+                        ) : (
+                            <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center font-semibold text-emerald-800">
+                                Todo pago — ¡Gracias por tu visita!
+                            </p>
+                        )}
                     </section>
                 )}
 

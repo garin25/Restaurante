@@ -164,6 +164,56 @@ class MercadoPagoServiceTest {
     }
 
     @Test
+    void pagoConsolidadoMarcaPedidosPagadosSinCerrarSusEstados() {
+        RestClient.Builder restClientBuilder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restClientBuilder).build();
+        MercadoPagoService servicioConMock = crearServicio(restClientBuilder.build());
+        Restaurante restaurante = new Restaurante();
+        restaurante.setId(7L);
+        restaurante.setMpConectado(true);
+        restaurante.setMpAccessToken(servicio.cifrarToken("access-token"));
+        Pedido primero = new Pedido();
+        primero.setId(21L);
+        primero.setNumeroMesa(5);
+        primero.setEstado(EstadoPedido.LISTO);
+        primero.setPrecioFinal(100.0);
+        Pedido segundo = new Pedido();
+        segundo.setId(22L);
+        segundo.setNumeroMesa(5);
+        segundo.setEstado(EstadoPedido.EN_COCINA);
+        segundo.setPrecioFinal(50.0);
+
+        when(repositorioRestaurante.findById(7L)).thenReturn(Optional.of(restaurante));
+        when(repositorioPedido.findByIdAndRestauranteIdWithLock(21L, 7L))
+                .thenReturn(Optional.of(primero));
+        when(repositorioPedido.findByIdAndRestauranteIdWithLock(22L, 7L))
+                .thenReturn(Optional.of(segundo));
+        when(repositorioPedido.marcarPedidosComoPagados(List.of(21L, 22L), 7L)).thenReturn(2);
+        server.expect(requestTo("https://api.mercadopago.com/v1/payments/123"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(
+                        """
+                                {
+                                  "status": "approved",
+                                  "external_reference": "mesa:5:21,22",
+                                  "transaction_amount": 150,
+                                  "currency_id": "ARS"
+                                }
+                                """,
+                        MediaType.APPLICATION_JSON
+                ));
+
+        servicioConMock.procesarWebhook(7L, "123");
+
+        assertTrue(primero.isPagado());
+        assertTrue(segundo.isPagado());
+        assertEquals(EstadoPedido.LISTO, primero.getEstado());
+        assertEquals(EstadoPedido.EN_COCINA, segundo.getEstado());
+        verify(repositorioPedido).marcarPedidosComoPagados(List.of(21L, 22L), 7L);
+        server.verify();
+    }
+
+    @Test
     void preferenciaBuscaElRestaurantePorIdYDesconectaSiFallaLaRenovacion() {
         RestClient.Builder restClientBuilder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(restClientBuilder).build();

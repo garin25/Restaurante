@@ -112,7 +112,7 @@ const Pedidos = () => {
     const baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080';
 
     const pedidosCargados: Pedido[] = (data?.pages.flatMap((page) => page.content) ?? [])
-        .filter((pedido) => pedido.estado !== 'CERRADO');
+        .filter((pedido) => pedido.estado !== 'CERRADO' && pedido.estado !== 'CANCELADO');
     const tieneCuentaSolicitada = (pedido: Pedido) => {
         const claveMesa = obtenerClaveMesa(pedido.sesionMesaId, pedido.numeroMesa);
         return pedido.cuentaSolicitada === true

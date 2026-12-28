@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChefHat, Clock, LayoutGrid, QrCode, ReceiptText, UtensilsCrossed, X } from 'lucide-react';
+import { QRCodeCanvas } from 'qrcode.react';
 import type { Pedido, PedidoSeguimientoMesa } from "../interfaces/pedido.interface"
 import { api } from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
@@ -114,7 +115,8 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
         enabled: mostrarCuenta && pedido.numeroMesa != null && !!restauranteId,
     });
     const pedidosActivosMesa = pedidosActivosMesaQuery.data ?? [];
-    const totalMesa = pedidosActivosMesa.reduce(
+    const pedidosPendientesDePagoMesa = pedidosActivosMesa.filter((pedidoActivo) => !pedidoActivo.pagado);
+    const totalMesa = pedidosPendientesDePagoMesa.reduce(
         (total, pedidoActivo) => total + obtenerTotalPedidoMesa(pedidoActivo),
         0
     );
@@ -261,12 +263,24 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
     });
     const totalCuenta = detallesCuenta.reduce((total, detalle) => total + detalle.subtotal, 0);
     const totalCuentaModal = pedido.numeroMesa != null ? totalMesa : totalCuenta;
+    const puedeGenerarQR = pedido.numeroMesa != null
+        ? pedidosPendientesDePagoMesa.length > 0
+        : !pedido.pagado;
     const puedeConfirmarCierreMesa = pedido.numeroMesa == null
         || (!pedidosActivosMesaQuery.isLoading
             && !pedidosActivosMesaQuery.isFetching
             && !pedidosActivosMesaQuery.isError
             && pedidosActivosMesa.length > 0);
     const formatoDinero = (monto: number) => `$${monto.toFixed(2)}`;
+    const copiarEnlacePago = async () => {
+        try {
+            await navigator.clipboard.writeText(enlacePago ?? '');
+            toast.success('Link de pago copiado');
+        } catch (error: unknown) {
+            console.error('No se pudo copiar el link de pago:', error);
+            toast.error('No se pudo copiar el link. Podés abrir el pago y copiarlo manualmente.');
+        }
+    };
     const horaInicioCocina = pedido.fechaEnCocina
         ? formatearHoraBuenosAires(pedido.fechaEnCocina)
         : null;
@@ -286,9 +300,11 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                 </div>
                 <span
                     role={pidioCuenta ? 'status' : undefined}
-                    className="shrink-0 whitespace-nowrap rounded-full bg-white/25 px-2.5 py-1 text-[10px] font-bold shadow-sm sm:px-3 sm:text-xs"
+                    className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold shadow-sm sm:px-3 sm:text-xs ${
+                        pedido.pagado ? 'bg-emerald-100 text-emerald-800' : 'bg-white/25 text-white'
+                    }`}
                 >
-                    {pidioCuenta ? '💳 Pidió cuenta' : estadoFormateado}
+                    {pedido.pagado ? 'Pagado' : pidioCuenta ? '💳 Pidió cuenta' : estadoFormateado}
                 </span>
             </div>
 
@@ -356,7 +372,7 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                     }`}
                             >
                                 <ReceiptText className="h-4 w-4 shrink-0" />
-                                Cobrar / Cerrar
+                                {pedido.pagado ? 'Entregado / Cerrar' : 'Cobrar / Cerrar'}
                             </button>
                         )}
                         {puedeEnviarACocina && (
@@ -453,7 +469,7 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                         <p role="alert" className="text-sm text-red-600">
                                             No se pudo consultar la cuenta completa de esta mesa.
                                         </p>
-                                    ) : pedidosActivosMesa.map((pedidoActivo) => (
+                                    ) : pedidosPendientesDePagoMesa.map((pedidoActivo) => (
                                         <div key={pedidoActivo.id} className="space-y-2 border-b border-slate-100 pb-3 last:border-0">
                                             <h3 className="text-sm font-bold text-slate-800">
                                                 Pedido #{pedidoActivo.id}
@@ -495,14 +511,14 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                             <div className="mt-5 flex shrink-0 items-center justify-between border-t-2 border-dashed border-slate-300 pt-4">
                                 <span className="font-bold text-slate-600">
                                     {pedido.numeroMesa != null
-                                        ? `Total mesa (${pedidosActivosMesa.length} pedidos)`
+                                        ? `Total mesa (${pedidosPendientesDePagoMesa.length} pendientes)`
                                         : 'Total en efectivo'}
                                 </span>
                                 <span className="text-2xl font-black text-slate-900">
                                     {formatoDinero(totalCuentaModal)}
                                 </span>
                             </div>
-                            {puedeCerrarPedido && (
+                            {puedeCerrarPedido && puedeGenerarQR && (
                                 <div className="mt-4 shrink-0 space-y-3">
                                     <button
                                         type="button"
@@ -526,19 +542,6 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                             ? 'Preparando pago...'
                                             : 'Generar QR de Mercado Pago'}
                                     </button>
-                                    {enlacePago && (
-                                        <div role="status" className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center">
-                                            <p className="font-bold text-slate-800">Enlace de pago listo</p>
-                                            <a
-                                                href={enlacePago}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="mt-3 inline-flex min-h-10 items-center justify-center rounded-lg bg-sky-700 px-4 text-sm font-bold text-white hover:bg-sky-800"
-                                            >
-                                                Abrir pago de Mercado Pago
-                                            </a>
-                                        </div>
-                                    )}
                                 </div>
                             )}
                         </div>
@@ -562,12 +565,74 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                         {mutationCerrarPedido.isPending
                                             ? pedido.numeroMesa != null ? 'Cerrando mesa...' : 'Cerrando pedido...'
                                             : pedido.numeroMesa != null
-                                                ? 'Confirmar cobro y cerrar mesa'
-                                                : 'Confirmar cobro y cerrar pedido'}
+                                                ? pedido.pagado
+                                                    ? 'Confirmar entrega y cerrar mesa'
+                                                    : 'Confirmar cobro y cerrar mesa'
+                                                : pedido.pagado
+                                                    ? 'Confirmar entrega y cerrar pedido'
+                                                    : 'Confirmar cobro y cerrar pedido'}
                                     </button>
                                 )}
                             </div>
                         </footer>
+                    </section>
+                </div>
+            )}
+
+            {enlacePago && (
+                <div
+                    className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/70 p-4"
+                    onClick={() => setEnlacePago(null)}
+                >
+                    <section
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby={`qr-pago-${pedido.id}`}
+                        className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-2xl"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <header className="mb-5 flex items-start justify-between gap-3 text-left">
+                            <div>
+                                <h2 id={`qr-pago-${pedido.id}`} className="text-xl font-black text-slate-900">
+                                    {pedido.numeroMesa != null
+                                        ? `Mesa #${pedido.numeroMesa}`
+                                        : `Pedido #${pedido.id}`}
+                                </h2>
+                                <p className="mt-1 text-lg font-bold text-slate-700">
+                                    Total: {formatoDinero(totalCuentaModal)}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                aria-label="Cerrar QR de pago"
+                                onClick={() => setEnlacePago(null)}
+                                className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100"
+                            >
+                                <X className="h-5 w-5" />
+                            </button>
+                        </header>
+                        <div className="mx-auto flex w-fit items-center justify-center rounded-2xl border border-slate-200 bg-white p-3">
+                            <QRCodeCanvas value={enlacePago} size={280} level="H" includeMargin />
+                        </div>
+                        <p className="mt-4 text-sm text-slate-500">
+                            Escaneá el código para pagar con Mercado Pago.
+                        </p>
+                        <div className="mt-5 flex gap-3">
+                            <button
+                                type="button"
+                                onClick={() => void copiarEnlacePago()}
+                                className="min-h-11 flex-1 rounded-xl border border-slate-300 px-4 font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+                            >
+                                Copiar link
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setEnlacePago(null)}
+                                className="min-h-11 flex-1 rounded-xl bg-slate-900 px-4 font-bold text-white transition-colors hover:bg-slate-800"
+                            >
+                                Cerrar
+                            </button>
+                        </div>
                     </section>
                 </div>
             )}

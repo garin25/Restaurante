@@ -41,7 +41,8 @@ export const useSeguimientoPedidosPorMesa = (
     usePedidosRealtime(restauranteId, sesionMesaId ?? '', numeroMesa);
 
     const pedidosActivosMesa = pedidosQuery.data ?? [];
-    const itemsCuenta: ItemCuentaMesa[] = pedidosActivosMesa.flatMap((pedido) =>
+    const pedidosPendientesDePago = pedidosActivosMesa.filter((pedido) => !pedido.pagado);
+    const itemsCuenta: ItemCuentaMesa[] = pedidosPendientesDePago.flatMap((pedido) =>
         pedido.detalles.map((detalle) => {
             const cantidad = Number(detalle.cantidad);
             const subtotalDetalle = obtenerSubtotalDetalle(detalle, cantidad);
@@ -60,7 +61,7 @@ export const useSeguimientoPedidosPorMesa = (
             };
         })
     );
-    const totalCuenta = pedidosActivosMesa.reduce((total, pedido) => {
+    const totalCuenta = pedidosPendientesDePago.reduce((total, pedido) => {
         const subtotales = pedido.detalles.map((detalle) =>
             obtenerSubtotalDetalle(detalle, Number(detalle.cantidad))
         );
@@ -77,8 +78,8 @@ export const useSeguimientoPedidosPorMesa = (
         pedidosActivosMesa,
         itemsCuenta,
         totalCuenta,
-        cuentaSolicitada: pedidosActivosMesa.some((pedido) => pedido.cuentaSolicitada === true),
-        hayPedidoListo: pedidosActivosMesa.some(
+        cuentaSolicitada: pedidosPendientesDePago.some((pedido) => pedido.cuentaSolicitada === true),
+        hayPedidoListo: pedidosPendientesDePago.some(
             (pedido) => pedido.estado === 'LISTO' || pedido.estado === 'ENTREGADO'
         ),
         isLoading: pedidosQuery.isLoading,
