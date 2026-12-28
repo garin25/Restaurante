@@ -1,5 +1,8 @@
 package com.example.restaurante.config;
 
+import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -8,6 +11,8 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
@@ -20,6 +25,7 @@ import java.util.List;
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    private static final Logger logger = LoggerFactory.getLogger(SecurityConfig.class);
     private final JwtAuthenticationFilter jwtAuthFilter;
 
     // Ya no pedimos el UsuarioRepository aquí
@@ -35,7 +41,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authRequest -> authRequest
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/rest/pedidos/*/pagar").permitAll()
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/rest/pedidos/*/pagar",
+                                "/api/rest/pedidos/{id}/pagar"
+                        ).permitAll()
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/public/restaurantes/*/mesas/*/pagar"
@@ -50,6 +60,25 @@ public class SecurityConfig {
                         // ¡EL ENDPOINT DEL WEBSOCKET! (Abierto para el Handshake inicial)
                         .requestMatchers("/ws-restaurante/**").permitAll()
                         .anyRequest().authenticated()
+                )
+                .exceptionHandling(exceptionHandling -> exceptionHandling
+                        .accessDeniedHandler((request, response, exception) -> {
+                            Authentication authentication =
+                                    SecurityContextHolder.getContext().getAuthentication();
+                            logger.warn(
+                                    "HTTP 403 en filtro Spring Security {} {} origin={} authenticated={} "
+                                            + "authorities={} exception={} message={}",
+                                    request.getMethod(),
+                                    request.getRequestURI(),
+                                    request.getHeader("Origin"),
+                                    authentication != null && authentication.isAuthenticated(),
+                                    authentication == null ? "[]" : authentication.getAuthorities(),
+                                    exception.getClass().getName(),
+                                    exception.getMessage(),
+                                    exception
+                            );
+                            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                        })
                 )
                 .sessionManagement(sessionManager ->
                         sessionManager.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
