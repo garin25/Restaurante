@@ -4,6 +4,7 @@ import {
     consultaCartaPublica,
     consultaPedidosActivosPorMesa,
     confirmarPedidoPublicoRequest,
+    pagarMesaRequest,
     pagarPedidoRequest,
     solicitarCuentaMesaRequest,
 } from '../api/consultas';
@@ -130,7 +131,26 @@ export const usePagarPedido = () => useMutation({
         window.location.href = initPoint;
     },
     onError: (err: unknown) => {
-        toast.error(extraerMensajeError(err, 'No se pudo iniciar el pago con Mercado Pago'));
+        toast.error(extraerMensajeError(
+            err,
+            'Para generar el QR el admin debe conectar su Mercado Pago'
+        ));
+    },
+});
+
+export const usePagarMesa = (
+    restauranteId: string | undefined,
+    numeroMesa: number
+) => useMutation({
+    mutationFn: () => pagarMesaRequest(restauranteId, numeroMesa),
+    onSuccess: (initPoint) => {
+        window.location.href = initPoint;
+    },
+    onError: (err: unknown) => {
+        toast.error(extraerMensajeError(
+            err,
+            'Para generar el QR el admin debe conectar su Mercado Pago'
+        ));
     },
 });
 
@@ -164,12 +184,20 @@ export const useCartaQR = ({
             };
             return confirmarPedidoPublicoRequest(restauranteId, payload);
         },
-        onSuccess: (nuevoPedido) => {
+        onSuccess: async (nuevoPedido) => {
             limpiarCarrito();
             cerrarCarrito();
             queryClient.invalidateQueries({
                 queryKey: ['pedidos-activos-mesa', restauranteId, numeroMesa],
             });
+            if (cartaPublica.carta?.pagoAlPedir) {
+                try {
+                    window.location.href = await pagarPedidoRequest(nuevoPedido.id);
+                } catch (err: unknown) {
+                    toast.error(extraerMensajeError(err, 'No se pudo iniciar el pago con Mercado Pago'));
+                }
+                return;
+            }
             toast.success(`¡Pedido #${nuevoPedido.id} enviado a la cocina!`);
         },
         onError: (err: unknown) => {

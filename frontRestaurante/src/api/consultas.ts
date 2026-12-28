@@ -78,10 +78,28 @@ export const pagarPedidoRequest = async (pedidoId: number): Promise<string> => {
     return response.data.initPoint;
 };
 
+export const pagarMesaRequest = async (
+    restauranteId: string | undefined,
+    numeroMesa: number
+): Promise<string> => {
+    const response = await api.post<{ initPoint: string }>(
+        `/api/public/restaurantes/${restauranteId}/mesas/${numeroMesa}/pagar`
+    );
+    return response.data.initPoint;
+};
+
 export const actualizarPersonalizacionRequest = async (personalizacion: PersonalizacionRestaurante) => {
     const response = await api.put<MiRestauranteResponse>(
         '/api/rest/mi-restaurante/personalizacion',
         personalizacion
+    );
+    return response.data;
+};
+
+export const actualizarModoPagoRequest = async (pagoAlPedir: boolean): Promise<MiRestauranteResponse> => {
+    const response = await api.patch<MiRestauranteResponse>(
+        '/api/rest/mi-restaurante/pago',
+        { pagoAlPedir }
     );
     return response.data;
 };
@@ -179,13 +197,20 @@ export const consultaPedidos = (restauranteId?: number | null) =>
         },
     });
 
-export const consultaIngredientes = (restauranteId?: number | null, enabled = true) =>
+export const consultaIngredientes = (
+    restauranteId?: number | null,
+    enabled = true,
+    tipo?: string,
+    busqueda = ''
+) =>
     queryOptions({
-        queryKey: ['ingredientes', restauranteId],
+        queryKey: ['ingredientes', restauranteId, tipo, busqueda],
         enabled: enabled && !!restauranteId,
         queryFn: async () => {
-            const response = await api.get<RecursosResponse>('/api/rest/recursos');
-            return response.data.ingredientes;
+            const response = await api.get<RecursosResponse>('/api/rest/recursos', {
+                params: { tipo, busqueda },
+            });
+            return response.data;
         },
     });
 

@@ -4,6 +4,7 @@ import com.example.restaurante.entidades.DetallePedido;
 import com.example.restaurante.entidades.Pedido;
 import com.example.restaurante.entidades.Restaurante;
 import com.example.restaurante.entidades.enums.RolNombre;
+import com.example.restaurante.entidades.estado.EstadoPedido;
 import com.example.restaurante.infraestructura.RepositorioPedido;
 import com.example.restaurante.infraestructura.RepositorioRestaurante;
 import org.slf4j.Logger;
@@ -11,15 +12,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
-import org.springframework.http.HttpStatus;
 
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
@@ -176,46 +178,75 @@ public class MercadoPagoService {
         if (restaurante == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El pedido no pertenece a un restaurante.");
         }
-        if (!restaurante.isMpConectado() || !StringUtils.hasText(restaurante.getMpAccessToken())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El restaurante no tiene Mercado Pago conectado.");
+        validarMercadoPagoConectado(restaurante);
+        List<Pedido> pedidosParaPagar;
+        if (!restaurante.isPagoAlPedir() && pedido.getNumeroMesa() != null) {
+            pedidosParaPagar = obtenerPedidosNoPagadosDeMesa(restaurante, pedido.getNumeroMesa());
+        } else {
+            if (pedido.isPagado()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "El pedido ya está pagado.");
+            }
+            pedidosParaPagar = List.of(pedido);
         }
-        if (pedido.isPagado()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El pedido ya está pagado.");
+        return crearPreferencia(pedidosParaPagar, crearReferenciaPago(pedidosParaPagar));
+    }
+
+    public String crearPreferenciaMesa(Long restauranteId, Integer numeroMesa) {
+        if (numeroMesa == null || numeroMesa < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El número de mesa debe ser válido.");
         }
+        Restaurante restaurante = obtenerRestaurante(restauranteId);
+        validarMercadoPagoConectado(restaurante);
+        if (restaurante.isPagoAlPedir()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Este restaurante cobra cada pedido por separado."
+            );
+        }
+        List<Pedido> pedidosParaPagar = obtenerPedidosNoPagadosDeMesa(restaurante, numeroMesa);
+        return crearPreferencia(pedidosParaPagar, crearReferenciaPago(pedidosParaPagar));
+    }
+
+    private String crearPreferencia(List<Pedido> pedidos, String referenciaPago) {
+        Pedido pedidoContexto = pedidos.get(0);
+        Restaurante restaurante = pedidoContexto.getRestaurante();
+        Long restauranteId = restaurante.getId();
 
         List<Map<String, Object>> items = new ArrayList<>();
-        for (DetallePedido detalle : pedido.getDetalles()) {
-            int cantidad = detalle.getCantidad() == null ? 0 : detalle.getCantidad().intValue();
-            if (cantidad < 1 || detalle.getSubtotal() == null || detalle.getSubtotal() <= 0
-                    || detalle.getProducto() == null
-                    || !StringUtils.hasText(detalle.getProducto().getNombre())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "El pedido contiene un detalle inválido.");
+        for (Pedido pedido : pedidos) {
+            for (DetallePedido detalle : pedido.getDetalles()) {
+                int cantidad = detalle.getCantidad() == null ? 0 : detalle.getCantidad().intValue();
+                if (cantidad < 1 || detalle.getSubtotal() == null || detalle.getSubtotal() <= 0
+                        || detalle.getProducto() == null
+                        || !StringUtils.hasText(detalle.getProducto().getNombre())) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "El pedido contiene un detalle inválido.");
+                }
+                BigDecimal precioUnitario = BigDecimal.valueOf(detalle.getSubtotal())
+                        .divide(BigDecimal.valueOf(cantidad), 2, RoundingMode.HALF_UP);
+                items.add(Map.of(
+                        "title", detalle.getProducto().getNombre(),
+                        "quantity", cantidad,
+                        "unit_price", precioUnitario,
+                        "currency_id", "ARS"
+                ));
             }
-            BigDecimal precioUnitario = BigDecimal.valueOf(detalle.getSubtotal())
-                    .divide(BigDecimal.valueOf(cantidad), 2, RoundingMode.HALF_UP);
-            items.add(Map.of(
-                    "title", detalle.getProducto().getNombre(),
-                    "quantity", cantidad,
-                    "unit_price", precioUnitario,
-                    "currency_id", "ARS"
-            ));
         }
         if (items.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El pedido no tiene productos para pagar.");
         }
 
-        Long restauranteId = restaurante.getId();
         String baseFrontendUrl = quitarBarraFinal(frontendUrl);
         String baseBackendUrl = quitarBarraFinal(backendUrl);
+
+        Map<String, Object> backUrls = new java.util.HashMap<>();
+        backUrls.put("success", crearUrlCarta(baseFrontendUrl, pedidoContexto, "ok"));
+        backUrls.put("pending", crearUrlCarta(baseFrontendUrl, pedidoContexto, "pendiente"));
+        backUrls.put("failure", crearUrlCarta(baseFrontendUrl, pedidoContexto, "error"));
         Map<String, Object> body = Map.of(
                 "items", items,
-                "external_reference", pedidoId.toString(),
+                "external_reference", referenciaPago,
                 "notification_url", baseBackendUrl + "/api/rest/mercadopago/webhook?restauranteId=" + restauranteId,
-                "back_urls", Map.of(
-                        "success", baseFrontendUrl + "/?payment=success",
-                        "failure", baseFrontendUrl + "/?payment=failure",
-                        "pending", baseFrontendUrl + "/?payment=pending"
-                ),
+                "back_urls", backUrls,
                 "auto_return", "approved"
         );
 
@@ -229,11 +260,60 @@ public class MercadoPagoService {
                     .body(MAP_TYPE);
             return textoRequerido(respuesta, "init_point");
         } catch (RestClientException | IllegalStateException exception) {
-            logger.error("Mercado Pago rechazó la preferencia del pedido {}.", pedidoId, exception);
+            logger.error("Mercado Pago rechazó la preferencia de pago {}.", referenciaPago, exception);
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "No se pudo crear el pago en Mercado Pago.");
         }
     }
 
+    private void validarMercadoPagoConectado(Restaurante restaurante) {
+        if (!restaurante.isMpConectado() || !StringUtils.hasText(restaurante.getMpAccessToken())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Para generar el QR el admin debe conectar su Mercado Pago"
+            );
+        }
+    }
+
+    List<Pedido> obtenerPedidosNoPagadosDeMesa(Restaurante restaurante, Integer numeroMesa) {
+        List<Pedido> pedidos = repositorioPedido.findPedidosActivosPorRestauranteYNumeroMesa(
+                        restaurante.getId(),
+                        numeroMesa,
+                        List.of(EstadoPedido.CANCELADO, EstadoPedido.CERRADO)
+                ).stream()
+                .filter(pedido -> !pedido.isPagado())
+                .toList();
+        if (pedidos.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "No hay pedidos pendientes de pago para esta mesa."
+            );
+        }
+        return pedidos;
+    }
+
+    String crearReferenciaPago(List<Pedido> pedidos) {
+        Pedido primero = pedidos.get(0);
+        if (pedidos.size() == 1) {
+            return primero.getId().toString();
+        }
+        String ids = pedidos.stream()
+                .map(Pedido::getId)
+                .sorted()
+                .map(String::valueOf)
+                .collect(java.util.stream.Collectors.joining(","));
+        return "mesa:" + primero.getNumeroMesa() + ":" + ids;
+    }
+
+    String crearUrlCarta(String baseFrontendUrl, Pedido pedido, String resultado) {
+        UriComponentsBuilder builder = UriComponentsBuilder
+                .fromUriString(baseFrontendUrl + "/carta/" + pedido.getRestaurante().getId());
+        if (pedido.getNumeroMesa() != null) {
+            builder.queryParam("mesa", pedido.getNumeroMesa());
+        }
+        return builder.queryParam("pago", resultado).build().encode().toUriString();
+    }
+
+    @Transactional
     public void procesarWebhook(Long restauranteId, String paymentId) {
         if (!StringUtils.hasText(paymentId) || !paymentId.matches("\\d+")) {
             return;
@@ -259,40 +339,74 @@ public class MercadoPagoService {
             return;
         }
 
-        Long pedidoId;
+        List<Pedido> pedidos;
         try {
-            pedidoId = Long.valueOf(textoRequerido(pago, "external_reference"));
+            pedidos = resolverPedidosPago(textoRequerido(pago, "external_reference"), restauranteId);
         } catch (IllegalArgumentException | IllegalStateException exception) {
             logger.warn("Pago aprobado de Mercado Pago sin external_reference de pedido válido.");
             return;
         }
-
-        Pedido pedido = repositorioPedido.findByIdAndRestauranteId(pedidoId, restauranteId).orElse(null);
-        if (pedido == null) {
-            logger.warn("El pago {} referencia un pedido que no pertenece al restaurante {}.", paymentId, restauranteId);
+        if (pedidos.isEmpty() || pedidos.stream().anyMatch(Pedido::isPagado)
+                || !montoCoincide(pago, pedidos)) {
+            logger.warn("El monto del pago {} no coincide con pedidos pendientes del restaurante {}.", paymentId, restauranteId);
             return;
         }
-        if (!montoCoincide(pago, pedido)) {
-            logger.warn("El monto del pago {} no coincide con el pedido {}.", paymentId, pedidoId);
-            return;
-        }
-        if (repositorioPedido.marcarComoPagado(pedidoId, restauranteId) == 0) {
+        List<Long> ids = pedidos.stream().map(Pedido::getId).toList();
+        if (repositorioPedido.marcarPedidosComoPagados(ids, restauranteId) != pedidos.size()) {
             return;
         }
 
-        Pedido pedidoPagado = repositorioPedido.findByIdAndRestauranteId(pedidoId, restauranteId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido no encontrado."));
-        messagingTemplate.convertAndSend(
-                "/topic/restaurante/" + restauranteId + "/pedidos",
-                pedidoPagado
-        );
+        pedidos.forEach(pedido -> pedido.setPagado(true));
+        for (Pedido pedidoPagado : pedidos) {
+            messagingTemplate.convertAndSend(
+                    "/topic/restaurante/" + restauranteId + "/pedidos",
+                    pedidoPagado
+            );
+        }
+        Integer numeroMesa = pedidos.get(0).getNumeroMesa();
+        String detallePago = numeroMesa == null ? "Se recibió un pago."
+                : "Se recibió un pago para la mesa #" + numeroMesa + ".";
         pushNotificationService.enviarNotificacion(
                 restauranteId,
                 List.of(RolNombre.ROLE_ADMIN.name(), RolNombre.ROLE_CAMARERO.name()),
                 "Pago recibido",
-                "El pedido #" + pedidoId + " fue pagado.",
+                detallePago,
                 "/pedidos"
         );
+    }
+
+    private List<Pedido> resolverPedidosPago(String referencia, Long restauranteId) {
+        if (referencia.matches("\\d+")) {
+            Long pedidoId = Long.valueOf(referencia);
+            return repositorioPedido.findByIdAndRestauranteIdWithLock(pedidoId, restauranteId)
+                    .map(List::of)
+                    .orElse(List.of());
+        }
+        if (!referencia.startsWith("mesa:")) {
+            return List.of();
+        }
+        String[] partes = referencia.split(":", 3);
+        if (partes.length != 3) {
+            return List.of();
+        }
+        int numeroMesa = Integer.parseInt(partes[1]);
+        List<Long> ids = java.util.Arrays.stream(partes[2].split(","))
+                .map(Long::valueOf)
+                .distinct()
+                .sorted()
+                .toList();
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        List<Pedido> pedidos = new ArrayList<>();
+        for (Long id : ids) {
+            Pedido pedido = repositorioPedido.findByIdAndRestauranteIdWithLock(id, restauranteId).orElse(null);
+            if (pedido == null || pedido.getNumeroMesa() == null || numeroMesa != pedido.getNumeroMesa()) {
+                return List.of();
+            }
+            pedidos.add(pedido);
+        }
+        return pedidos;
     }
 
     String cifrarToken(String token) {
@@ -413,13 +527,16 @@ public class MercadoPagoService {
         return valor instanceof String || valor instanceof Number ? String.valueOf(valor) : null;
     }
 
-    private boolean montoCoincide(Map<String, Object> pago, Pedido pedido) {
+    private boolean montoCoincide(Map<String, Object> pago, List<Pedido> pedidos) {
         BigDecimal monto = decimalOpcional(pago.get("transaction_amount"));
-        if (monto == null || pedido.getPrecioFinal() == null) {
+        if (monto == null || pedidos.stream().anyMatch(pedido -> pedido.getPrecioFinal() == null)) {
             return false;
         }
+        BigDecimal total = pedidos.stream()
+                .map(pedido -> BigDecimal.valueOf(pedido.getPrecioFinal()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         return "ARS".equals(textoOpcional(pago, "currency_id"))
-                && monto.compareTo(BigDecimal.valueOf(pedido.getPrecioFinal())) == 0;
+                && monto.compareTo(total) == 0;
     }
 
     private BigDecimal decimalOpcional(Object valor) {

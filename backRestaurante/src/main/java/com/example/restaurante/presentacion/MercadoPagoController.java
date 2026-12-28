@@ -76,6 +76,18 @@ public class MercadoPagoController {
         return ResponseEntity.ok(Map.of("initPoint", mercadoPagoService.crearPreferencia(pedidoId)));
     }
 
+    @PostMapping("/mesas/{numeroMesa}/pagar")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'CAMARERO')")
+    public ResponseEntity<Map<String, String>> pagarMesa(
+            @PathVariable Integer numeroMesa,
+            Authentication authentication) {
+        Long restauranteId = obtenerRestauranteId(authentication);
+        return ResponseEntity.ok(Map.of(
+                "initPoint",
+                mercadoPagoService.crearPreferenciaMesa(restauranteId, numeroMesa)
+        ));
+    }
+
     @PostMapping("/mercadopago/webhook")
     public ResponseEntity<Void> webhook(
             @RequestParam Long restauranteId,

@@ -11,6 +11,7 @@ public record CartaPublicaResponse(
         String colorPrimario,
         String colorSecundario,
         String tipografia,
+        boolean pagoAlPedir,
         List<Categoria> categorias,
         List<Producto> productos
 ) {}

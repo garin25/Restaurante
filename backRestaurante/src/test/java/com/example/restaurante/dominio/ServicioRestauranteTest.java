@@ -2,8 +2,11 @@ package com.example.restaurante.dominio;
 
 import com.example.restaurante.dto.PersonalizacionRestauranteRequest;
 import com.example.restaurante.dto.PlatoDTO;
+import com.example.restaurante.dto.DtoIngrediente;
+import com.example.restaurante.dto.RecursosDTO;
 import com.example.restaurante.entidades.*;
 import com.example.restaurante.entidades.enums.RolNombre;
+import com.example.restaurante.entidades.enums.TipoIngrediente;
 import com.example.restaurante.entidades.estado.EstadoPedido;
 import com.example.restaurante.excepciones.RecursoNoEncontradoException;
 import com.example.restaurante.infraestructura.*;
@@ -66,6 +69,34 @@ class ServicioRestauranteTest {
     }
 
     @Test
+    void actualizarModoPago_guardaPreferenciaEnRestaurante() {
+        Restaurante restaurante = new Restaurante();
+        restaurante.setId(1L);
+        when(repositorioRestaurante.findById(1L)).thenReturn(Optional.of(restaurante));
+        when(repositorioRestaurante.save(restaurante)).thenReturn(restaurante);
+
+        Restaurante actualizado = servicioRestaurante.actualizarModoPago(1L, true);
+
+        assertTrue(actualizado.isPagoAlPedir());
+        verify(repositorioRestaurante).save(restaurante);
+    }
+
+    @Test
+    void getRecursos_filtraIngredientesPorTipoYTextoSimultaneamente() {
+        DtoIngrediente carne = new DtoIngrediente(1L, "Nalga", TipoIngrediente.CARNE, 10, 2);
+        DtoIngrediente verdura = new DtoIngrediente(2L, "Nalga", TipoIngrediente.VERDURA, 10, 2);
+        DtoIngrediente otraCarne = new DtoIngrediente(3L, "Bife", TipoIngrediente.CARNE, 10, 2);
+        when(repositorioIngrediente.obtenerIngredientesOptimizados(1L))
+                .thenReturn(List.of(carne, verdura, otraCarne));
+        when(repositorioCategoria.findByRestauranteIdAndActivaTrueOrderByOrdenAscNombreAsc(1L))
+                .thenReturn(List.of());
+
+        RecursosDTO recursos = servicioRestaurante.getRecursos(1L, TipoIngrediente.CARNE, "nal");
+
+        assertEquals(List.of(carne), recursos.getIngredientes());
+    }
+
+    @Test
     void testHacerPedido_DelegaDescuentoEnServicioStockYAsignaRestaurante() {
         Restaurante rest = new Restaurante();
         rest.setId(1L);
@@ -74,6 +105,7 @@ class ServicioRestauranteTest {
 
         Producto burger = new Producto();
         burger.setId(10L);
+        burger.setNombre("Hamburguesa");
         burger.setPrecio(5000.0);
 
         DetallePedido detalle = new DetallePedido();
@@ -100,8 +132,8 @@ class ServicioRestauranteTest {
         verify(pushNotificationService).enviarNotificacion(
                 1L,
                 List.of("ROLE_COCINERO"),
-                "Nuevo pedido en cocina",
-                "Pedido #21 - Mesa #4",
+                "Nuevo pedido - Mesa #4",
+                "3x Hamburguesa",
                 "/pedidos"
         );
     }
@@ -114,6 +146,12 @@ class ServicioRestauranteTest {
         pedidoPendiente.setId(21L);
         pedidoPendiente.setRestaurante(restaurante);
         pedidoPendiente.setNumeroMesa(4);
+        Producto producto = new Producto();
+        producto.setNombre("Milanesa");
+        DetallePedido detalle = new DetallePedido();
+        detalle.setProducto(producto);
+        detalle.setCantidad((byte) 2);
+        pedidoPendiente.setDetalles(List.of(detalle));
 
         servicioRestaurante.notificarNuevoPedido(pedidoPendiente);
         pedidoPendiente.setEstado(EstadoPedido.EN_COCINA);
@@ -123,17 +161,22 @@ class ServicioRestauranteTest {
                 1L,
                 List.of("ROLE_CAMARERO"),
                 "Nuevo pedido",
-                "Mesa #4: pedido #21 recibido.",
+                "Mesa #4: nuevo pedido recibido.",
                 "/pedidos"
         );
         verify(pushNotificationService).enviarNotificacion(
                 1L,
                 List.of("ROLE_COCINERO"),
-                "Nuevo pedido en cocina",
-                "Pedido #21 - Mesa #4",
+                "Nuevo pedido - Mesa #4",
+                "2x Milanesa",
                 "/pedidos"
         );
         verifyNoMoreInteractions(pushNotificationService);
+    }
+
+    @Test
+    void restauranteNuevoTienePagoConsolidadoComoModoPredeterminado() {
+        assertFalse(new Restaurante().isPagoAlPedir());
     }
 
     @Test

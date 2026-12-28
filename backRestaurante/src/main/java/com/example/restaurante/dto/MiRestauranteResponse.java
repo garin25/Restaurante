@@ -8,5 +8,6 @@ public record MiRestauranteResponse(
         String logoUrl,
         String colorPrimario,
         String colorSecundario,
-        String tipografia
+        String tipografia,
+        boolean pagoAlPedir
 ) {}

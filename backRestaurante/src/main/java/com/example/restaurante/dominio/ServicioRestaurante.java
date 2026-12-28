@@ -5,6 +5,7 @@ import com.example.restaurante.dto.PersonalizacionRestauranteRequest;
 import com.example.restaurante.dto.PlatoDTO;
 import com.example.restaurante.dto.RecursosDTO;
 import com.example.restaurante.entidades.*;
+import com.example.restaurante.entidades.enums.TipoIngrediente;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +19,8 @@ public interface ServicioRestaurante {
     List<Producto> getPlatosPorSlug(String slug);
 
     Restaurante actualizarPersonalizacion(Long restauranteId, PersonalizacionRestauranteRequest request);
+
+    Restaurante actualizarModoPago(Long restauranteId, boolean pagoAlPedir);
 
     @Transactional
     Pedido hacerPedido(
@@ -47,6 +50,8 @@ public interface ServicioRestaurante {
     Producto crearPlato(PlatoDTO plato, Restaurante restaurante);
 
     RecursosDTO getRecursos(Long restauranteId);
+
+    RecursosDTO getRecursos(Long restauranteId, TipoIngrediente tipo, String busqueda);
 
     Ingrediente crearIngrediente(CreateIngrediente ingrediente, Restaurante restaurante);
 

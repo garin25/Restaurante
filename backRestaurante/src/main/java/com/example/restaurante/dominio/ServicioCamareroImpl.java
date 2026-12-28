@@ -65,7 +65,9 @@ public class ServicioCamareroImpl implements ServicioCamarero {
                     restauranteId,
                     List.of(RolNombre.ROLE_CAMARERO.name(), RolNombre.ROLE_ADMIN.name()),
                     "Pedido listo",
-                    "El pedido #" + pedidoActualizado.getId() + " está listo para entregar.",
+                    pedidoActualizado.getNumeroMesa() == null
+                            ? "Pedido listo para entregar"
+                            : "Mesa #" + pedidoActualizado.getNumeroMesa() + " lista para entregar",
                     "/pedidos"
             );
         }

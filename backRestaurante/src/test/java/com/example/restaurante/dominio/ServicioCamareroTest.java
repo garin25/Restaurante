@@ -126,6 +126,7 @@ class ServicioCamareroTest {
     @Test
     void entregarPedido_alLlegarAListoNotificaCamareroYAdmin() {
         pedidoOriginal.setEstado(EstadoPedido.EN_COCINA);
+        pedidoOriginal.setNumeroMesa(4);
         when(repositorioPedido.findByIdAndRestauranteId(1L, RESTAURANTE_ID))
                 .thenReturn(Optional.of(pedidoOriginal));
         when(repositorioPedido.save(any(Pedido.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -137,7 +138,7 @@ class ServicioCamareroTest {
                 eq(RESTAURANTE_ID),
                 eq(List.of("ROLE_CAMARERO", "ROLE_ADMIN")),
                 eq("Pedido listo"),
-                eq("El pedido #1 está listo para entregar."),
+                eq("Mesa #4 lista para entregar"),
                 eq("/pedidos")
         );
     }

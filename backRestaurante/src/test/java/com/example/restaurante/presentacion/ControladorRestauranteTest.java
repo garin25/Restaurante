@@ -75,7 +75,8 @@ class ControladorRestauranteTest {
                 "https://example.com/logo.png",
                 "#112233",
                 "#445566",
-                "Inter"
+                "Inter",
+                false
         ), response.getBody());
     }
 
@@ -113,7 +114,8 @@ class ControladorRestauranteTest {
                 null,
                 "#112233",
                 "#445566",
-                "Poppins"
+                "Poppins",
+                false
         ), response.getBody());
     }
 }

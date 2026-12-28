@@ -4,6 +4,7 @@ import com.example.restaurante.dominio.ServicioLoginImpl;
 import com.example.restaurante.dominio.ServicioRestauranteImpl;
 import com.example.restaurante.dto.*;
 import com.example.restaurante.entidades.*;
+import com.example.restaurante.entidades.enums.TipoIngrediente;
 import com.example.restaurante.excepciones.RecursoNoEncontradoException;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,7 +59,8 @@ public class ControladorRestaurante {
                 restaurante.getLogoUrl(),
                 restaurante.getColorPrimario(),
                 restaurante.getColorSecundario(),
-                restaurante.getTipografia()
+                restaurante.getTipografia(),
+                restaurante.isPagoAlPedir()
         ));
     }
 
@@ -80,7 +82,34 @@ public class ControladorRestaurante {
                 actualizado.getLogoUrl(),
                 actualizado.getColorPrimario(),
                 actualizado.getColorSecundario(),
-                actualizado.getTipografia()
+                actualizado.getTipografia(),
+                actualizado.isPagoAlPedir()
+        ));
+    }
+
+    @PatchMapping("/mi-restaurante/pago")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<MiRestauranteResponse> actualizarModoPago(
+            @RequestBody ActualizarModoPagoRequest request,
+            Authentication authentication) {
+        Restaurante restaurante = getUsuarioAutenticado(authentication).getRestaurante();
+        if (restaurante == null) {
+            throw new IllegalStateException("El usuario no pertenece a ningún restaurante.");
+        }
+        Restaurante actualizado = servicioRestaurante.actualizarModoPago(
+                restaurante.getId(),
+                request.pagoAlPedir()
+        );
+        return ResponseEntity.ok(new MiRestauranteResponse(
+                actualizado.getId(),
+                actualizado.getNombre(),
+                actualizado.getSlug(),
+                actualizado.getCodigoInvitacion(),
+                actualizado.getLogoUrl(),
+                actualizado.getColorPrimario(),
+                actualizado.getColorSecundario(),
+                actualizado.getTipografia(),
+                actualizado.isPagoAlPedir()
         ));
     }
 
@@ -112,9 +141,12 @@ public class ControladorRestaurante {
     }
 
     @GetMapping("/recursos")
-    public ResponseEntity<?> getRecursos(Authentication authentication) {
+    public ResponseEntity<?> getRecursos(
+            @RequestParam(required = false) TipoIngrediente tipo,
+            @RequestParam(required = false) String busqueda,
+            Authentication authentication) {
         Long restauranteId = getUsuarioAutenticado(authentication).getRestaurante().getId();
-        return ResponseEntity.ok(servicioRestaurante.getRecursos(restauranteId));
+        return ResponseEntity.ok(servicioRestaurante.getRecursos(restauranteId, tipo, busqueda));
     }
 
     @PostMapping("/ingredientes")

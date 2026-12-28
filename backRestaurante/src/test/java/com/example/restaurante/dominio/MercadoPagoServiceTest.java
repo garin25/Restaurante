@@ -1,6 +1,8 @@
 package com.example.restaurante.dominio;
 
 import com.example.restaurante.entidades.Restaurante;
+import com.example.restaurante.entidades.Pedido;
+import com.example.restaurante.entidades.estado.EstadoPedido;
 import com.example.restaurante.infraestructura.RepositorioPedido;
 import com.example.restaurante.infraestructura.RepositorioRestaurante;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -9,9 +11,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -91,6 +96,74 @@ class MercadoPagoServiceTest {
         assertEquals(
                 new MercadoPagoService.EstadoMercadoPago(false, null),
                 servicio.obtenerEstado(4L)
+        );
+    }
+
+    @Test
+    void crearPreferenciaSinMercadoPagoConectadoDevuelveMensajeClaroDeBadRequest() {
+        Restaurante restaurante = new Restaurante();
+        restaurante.setId(7L);
+        Pedido pedido = new Pedido();
+        pedido.setId(9L);
+        pedido.setRestaurante(restaurante);
+        when(repositorioPedido.findById(9L)).thenReturn(Optional.of(pedido));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> servicio.crearPreferencia(9L)
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals(
+                "Para generar el QR el admin debe conectar su Mercado Pago",
+                exception.getReason()
+        );
+    }
+
+    @Test
+    void referenciaDeMesaIncluyeLosIdsOrdenadosDeTodosSusPedidos() {
+        Pedido segundo = new Pedido();
+        segundo.setId(12L);
+        segundo.setNumeroMesa(4);
+        Pedido primero = new Pedido();
+        primero.setId(3L);
+        primero.setNumeroMesa(4);
+
+        assertEquals("mesa:4:3,12", servicio.crearReferenciaPago(List.of(segundo, primero)));
+    }
+
+    @Test
+    void backUrlVuelveALaCartaConMesaYEstadoDePago() {
+        Restaurante restaurante = new Restaurante();
+        restaurante.setId(8L);
+        Pedido pedido = new Pedido();
+        pedido.setRestaurante(restaurante);
+        pedido.setNumeroMesa(5);
+
+        assertEquals(
+                "https://frontend.example/carta/8?mesa=5&pago=ok",
+                servicio.crearUrlCarta("https://frontend.example", pedido, "ok")
+        );
+    }
+
+    @Test
+    void obtenerPedidosDeMesaExcluyeLosQueYaEstanPagados() {
+        Restaurante restaurante = new Restaurante();
+        restaurante.setId(3L);
+        Pedido pendiente = new Pedido();
+        pendiente.setId(21L);
+        Pedido pagado = new Pedido();
+        pagado.setId(22L);
+        pagado.setPagado(true);
+        when(repositorioPedido.findPedidosActivosPorRestauranteYNumeroMesa(
+                3L,
+                5,
+                List.of(EstadoPedido.CANCELADO, EstadoPedido.CERRADO)
+        )).thenReturn(List.of(pendiente, pagado));
+
+        assertEquals(
+                List.of(pendiente),
+                servicio.obtenerPedidosNoPagadosDeMesa(restaurante, 5)
         );
     }
 

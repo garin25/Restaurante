@@ -5,6 +5,7 @@ export interface CartaPublicaResponse extends PersonalizacionRestaurante {
     nombreRestaurante: string;
     categorias: Categoria[];
     productos: Producto[];
+    pagoAlPedir: boolean;
 }
 
 export interface ItemCarrito {

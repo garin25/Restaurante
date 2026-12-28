@@ -1,13 +1,31 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChefHat, Clock, QrCode, ReceiptText, UtensilsCrossed, X } from 'lucide-react';
+import { ChefHat, Clock, LayoutGrid, QrCode, ReceiptText, UtensilsCrossed, X } from 'lucide-react';
 import type { Pedido, PedidoSeguimientoMesa } from "../interfaces/pedido.interface"
 import { api } from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { extraerMensajeError } from '../utils/errorMessage';
-import { cerrarMesaRequest, consultaPedidosActivosPorMesa } from '../api/consultas';
+import {
+    cerrarMesaRequest,
+    consultaEstadoMercadoPago,
+    consultaPedidosActivosPorMesa,
+    pagarPedidoRequest,
+} from '../api/consultas';
+
+const formatearHoraBuenosAires = (fecha: string): string | null => {
+    const fechaUtc = /(?:Z|[+-]\d{2}:\d{2})$/i.test(fecha) ? fecha : `${fecha}Z`;
+    const fechaParseada = new Date(fechaUtc);
+    if (Number.isNaN(fechaParseada.getTime())) return null;
+
+    return new Intl.DateTimeFormat('es-AR', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+    }).format(fechaParseada);
+};
 
 const obtenerSubtotalDetalleMesa = (
     detalle: PedidoSeguimientoMesa['detalles'][number]
@@ -79,8 +97,14 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
     const queryClient = useQueryClient();
     const [mostrarCuenta, setMostrarCuenta] = useState(false);
     const [mostrarConfirmarCancelar, setMostrarConfirmarCancelar] = useState(false);
-    const [qrGenerado, setQrGenerado] = useState(false);
+    const [enlacePago, setEnlacePago] = useState<string | null>(null);
     const restauranteId = user?.restauranteId?.toString();
+    const estadoMercadoPagoQuery = useQuery(
+        consultaEstadoMercadoPago(
+            user?.restauranteId,
+            user?.rolPrincipal === 'ROLE_ADMIN'
+        )
+    );
     const consultaPedidosActivosMesa = consultaPedidosActivosPorMesa(
         restauranteId,
         pedido.numeroMesa ?? 0
@@ -150,10 +174,21 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
         onSuccess: () => {
             setMostrarConfirmarCancelar(false);
             queryClient.invalidateQueries({ queryKey: ['pedidos', user?.restauranteId] });
-            toast.success(`Pedido #${pedido.id} cancelado`);
+            toast.success('Pedido cancelado');
         },
         onError: (error: unknown) => {
             toast.error(extraerMensajeError(error, 'No se pudo cancelar el pedido'));
+        },
+    });
+
+    const generarPagoMutation = useMutation({
+        mutationFn: () => pagarPedidoRequest(pedido.id),
+        onSuccess: setEnlacePago,
+        onError: (error: unknown) => {
+            toast.error(extraerMensajeError(
+                error,
+                'Para generar el QR el admin debe conectar su Mercado Pago'
+            ));
         },
     });
 
@@ -168,7 +203,7 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
         },
         onSuccess: (resultado) => {
             setMostrarCuenta(false);
-            setQrGenerado(false);
+            setEnlacePago(null);
             queryClient.invalidateQueries({ queryKey: ['pedidos', user?.restauranteId] });
             if (pedido.numeroMesa != null) {
                 queryClient.invalidateQueries({
@@ -235,6 +270,9 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
             && !pedidosActivosMesaQuery.isError
             && pedidosActivosMesa.length > 0);
     const formatoDinero = (monto: number) => `$${monto.toFixed(2)}`;
+    const horaInicioCocina = pedido.fechaEnCocina
+        ? formatearHoraBuenosAires(pedido.fechaEnCocina)
+        : null;
 
     return (
         <div className={`flex flex-col bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden transition-all hover:shadow-md`}>
@@ -242,12 +280,10 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
             {/* 3. APLICAMOS EL COLOR DINÁMICO AQUÍ */}
             <div className={`${colorCabecera} flex min-h-14 flex-wrap items-center justify-between gap-2 px-3 py-2 transition-colors duration-300 sm:px-5`}>
                 <div className="flex min-w-0 items-center gap-2">
-                    <span className="whitespace-nowrap text-base font-black tracking-wide sm:text-lg md:font-semibold">
-                        #{pedido.id}
-                    </span>
                     {pedido.numeroMesa != null && (
-                        <span className="shrink-0 whitespace-nowrap rounded-full border border-white/80 bg-white px-2 py-1 text-[10px] font-extrabold tracking-wide text-slate-900 shadow-sm sm:px-2.5 sm:text-xs md:font-semibold">
-                            Mesa #{pedido.numeroMesa}
+                        <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/80 bg-white px-2 py-1 text-[10px] font-extrabold tracking-wide text-slate-900 shadow-sm sm:px-2.5 sm:text-xs md:font-semibold">
+                            <LayoutGrid className="h-3 w-3" aria-hidden="true" />
+                            #{pedido.numeroMesa}
                         </span>
                     )}
                 </div>
@@ -260,14 +296,14 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
             </div>
 
             {/* LISTA DE PRODUCTOS */}
-            <div className="flex flex-col flex-grow p-4 gap-3">
-                <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-600">
-                        <Clock className="h-4 w-4 text-slate-400" />
-                        <span>
-                            {pedido.estado === 'EN_COCINA' && pedido.fechaEnCocina && (
-                                <>En cocina desde {pedido.fechaEnCocina.slice(11, 16)} · </>
-                            )}
+            <div className="flex flex-col flex-grow gap-3 px-4 pb-4 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1 text-xs font-semibold text-slate-600">
+                        <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        <span className="whitespace-nowrap">
+                            {pedido.estado === 'EN_COCINA' && horaInicioCocina
+                                ? `Desde ${horaInicioCocina} · `
+                                : ''}
                             ~{pedido.minutosDemoraEstimada ?? 15} min
                         </span>
                     </div>
@@ -275,10 +311,11 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                         <button
                             type="button"
                             onClick={() => setMostrarConfirmarCancelar(true)}
-                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-red-500 transition-colors hover:bg-red-50 hover:text-red-700"
+                            aria-label="Cancelar pedido"
+                            title="Cancelar pedido"
+                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-red-500 transition-colors hover:bg-red-50 hover:text-red-700"
                         >
-                            <X className="h-3.5 w-3.5" />
-                            Cancelar
+                            <X className="h-4 w-4" />
                         </button>
                     )}
                 </div>
@@ -313,7 +350,7 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                             <button
                                 type="button"
                                 onClick={() => {
-                                    setQrGenerado(false);
+                                    setEnlacePago(null);
                                     setMostrarCuenta(true);
                                 }}
                                 className={`h-11 flex-1 whitespace-nowrap rounded-xl px-3 text-sm font-bold md:font-semibold shadow-sm transition-colors flex items-center justify-center gap-1.5 ${pidioCuenta
@@ -472,21 +509,34 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                 <div className="mt-4 shrink-0 space-y-3">
                                     <button
                                         type="button"
-                                        onClick={() => setQrGenerado(true)}
-                                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+                                        disabled={generarPagoMutation.isPending}
+                                        onClick={() => {
+                                            setEnlacePago(null);
+                                            if (user?.rolPrincipal === 'ROLE_ADMIN'
+                                                && estadoMercadoPagoQuery.data?.conectado === false) {
+                                                toast.error('Para generar el QR el admin debe conectar su Mercado Pago');
+                                                return;
+                                            }
+                                            generarPagoMutation.mutate();
+                                        }}
+                                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
                                     >
                                         <QrCode className="h-4 w-4" />
-                                        Generar QR
+                                        {generarPagoMutation.isPending
+                                            ? 'Preparando pago...'
+                                            : 'Generar QR de Mercado Pago'}
                                     </button>
-                                    {qrGenerado && (
+                                    {enlacePago && (
                                         <div role="status" className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center">
-                                            <p className="font-bold text-slate-800">Pago con QR próximamente</p>
-                                            <p className="mt-1 text-sm text-slate-600">
-                                                Monto a cobrar: {formatoDinero(totalCuentaModal)}
-                                            </p>
-                                            <p className="mt-1 text-xs text-slate-500">
-                                                Integración con Mercado Pago pendiente.
-                                            </p>
+                                            <p className="font-bold text-slate-800">Enlace de pago listo</p>
+                                            <a
+                                                href={enlacePago}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="mt-3 inline-flex min-h-10 items-center justify-center rounded-lg bg-sky-700 px-4 text-sm font-bold text-white hover:bg-sky-800"
+                                            >
+                                                Abrir pago de Mercado Pago
+                                            </a>
                                         </div>
                                     )}
                                 </div>
@@ -537,7 +587,7 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                         onClick={(event) => event.stopPropagation()}
                     >
                         <h2 id={`cancelar-pedido-${pedido.id}`} className="text-lg font-extrabold text-slate-900">
-                            Cancelar pedido #{pedido.id}
+                            Cancelar pedido
                         </h2>
                         <p className="mt-2 text-sm text-slate-600">
                             ¿Confirmás la cancelación? La mesa quedará libre cuando no tenga otros pedidos activos.

@@ -8,4 +8,5 @@ export interface Ingrediente {
 
 export interface RecursosResponse {
     ingredientes: Ingrediente[];
+    tiposIngrediente: string[];
 }

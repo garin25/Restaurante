@@ -2,9 +2,11 @@ package com.example.restaurante.infraestructura;
 
 import com.example.restaurante.entidades.Pedido;
 import com.example.restaurante.entidades.estado.EstadoPedido;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -42,6 +44,18 @@ public interface RepositorioPedido extends JpaRepository<Pedido, Long> {
             @Param("id") Long id,
             @Param("restauranteId") Long restauranteId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT DISTINCT p
+            FROM Pedido p
+            LEFT JOIN FETCH p.detalles d
+            LEFT JOIN FETCH d.producto
+            WHERE p.id = :id AND p.restaurante.id = :restauranteId
+            """)
+    Optional<Pedido> findByIdAndRestauranteIdWithLock(
+            @Param("id") Long id,
+            @Param("restauranteId") Long restauranteId);
+
     @Modifying
     @Transactional
     @Query("""
@@ -52,6 +66,19 @@ public interface RepositorioPedido extends JpaRepository<Pedido, Long> {
               AND p.pagado = false
             """)
     int marcarComoPagado(@Param("id") Long id, @Param("restauranteId") Long restauranteId);
+
+    @Modifying
+    @Transactional
+    @Query("""
+            UPDATE Pedido p
+            SET p.pagado = true
+            WHERE p.id IN :ids
+              AND p.restaurante.id = :restauranteId
+              AND p.pagado = false
+            """)
+    int marcarPedidosComoPagados(
+            @Param("ids") List<Long> ids,
+            @Param("restauranteId") Long restauranteId);
 
     @Query("""
             SELECT DISTINCT p

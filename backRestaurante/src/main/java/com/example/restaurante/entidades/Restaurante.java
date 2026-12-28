@@ -40,6 +40,9 @@ public class Restaurante {
 
     private boolean activo = true;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean pagoAlPedir = false;
+
     @JsonIgnore
     @ToString.Exclude
     @EqualsAndHashCode.Exclude

@@ -13,5 +13,6 @@ public enum TipoIngrediente {
     GRASA,
     CONDIMENTO,
     PANIFICADO,
-    BEBIDA
+    BEBIDA,
+    OTRO
 }

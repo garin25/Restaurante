@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
@@ -92,6 +93,14 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
         return repositorioRestaurante.save(restaurante);
     }
 
+    @Override
+    public Restaurante actualizarModoPago(Long restauranteId, boolean pagoAlPedir) {
+        Restaurante restaurante = repositorioRestaurante.findById(restauranteId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Restaurante", restauranteId));
+        restaurante.setPagoAlPedir(pagoAlPedir);
+        return repositorioRestaurante.save(restaurante);
+    }
+
     private String normalizarCampoOpcional(String valor) {
         if (valor == null || valor.isBlank()) {
             return null;
@@ -155,19 +164,31 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
                 : "Mesa #" + pedido.getNumeroMesa();
         if (pedido.getEstado() == EstadoPedido.EN_COCINA) {
             List<String> roles = List.of(RolNombre.ROLE_COCINERO.name());
+            String productos = pedido.getDetalles().stream()
+                    .filter(detalle -> detalle.getProducto() != null
+                            && detalle.getProducto().getNombre() != null)
+                    .map(detalle -> (detalle.getCantidad() == null ? 0 : detalle.getCantidad().intValue())
+                            + "x " + detalle.getProducto().getNombre())
+                    .collect(Collectors.joining(", "));
+            if (productos.isBlank()) {
+                productos = "Productos no disponibles";
+            }
+            String mesaNumero = pedido.getNumeroMesa() == null
+                    ? "sin asignar"
+                    : "#" + pedido.getNumeroMesa();
             logger.info(
                     "Enviando push de pedido: estado={}, restauranteId={}, roles={}, pedidoId={}, mesa={}",
                     pedido.getEstado(),
                     pedido.getRestaurante().getId(),
                     roles,
                     pedido.getId(),
-                    mesa
+                    mesaNumero
             );
             pushNotificationService.enviarNotificacion(
                     pedido.getRestaurante().getId(),
                     roles,
-                    "Nuevo pedido en cocina",
-                    "Pedido #" + pedido.getId() + " - " + mesa,
+                    "Nuevo pedido - Mesa " + mesaNumero,
+                    productos,
                     "/pedidos"
             );
         } else if (pedido.getEstado() == EstadoPedido.PENDIENTE) {
@@ -184,7 +205,7 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
                     pedido.getRestaurante().getId(),
                     roles,
                     "Nuevo pedido",
-                    mesa + ": pedido #" + pedido.getId() + " recibido.",
+                    mesa + ": nuevo pedido recibido.",
                     "/pedidos"
             );
         }
@@ -508,9 +529,20 @@ public class ServicioRestauranteImpl implements ServicioRestaurante {
 
     @Override
     public RecursosDTO getRecursos(Long restauranteId) {
+        return getRecursos(restauranteId, null, null);
+    }
+
+    @Override
+    public RecursosDTO getRecursos(Long restauranteId, TipoIngrediente tipo, String busqueda) {
         RecursosDTO recursosDTO = new RecursosDTO();
 
-        List<DtoIngrediente> listaIngredientes = repositorioIngrediente.obtenerIngredientesOptimizados(restauranteId);
+        String textoBusqueda = busqueda == null ? "" : busqueda.trim().toLowerCase(Locale.ROOT);
+        List<DtoIngrediente> listaIngredientes = repositorioIngrediente.obtenerIngredientesOptimizados(restauranteId)
+                .stream()
+                .filter(ingrediente -> tipo == null || ingrediente.getTipo() == tipo)
+                .filter(ingrediente -> textoBusqueda.isEmpty()
+                        || ingrediente.getNombre().toLowerCase(Locale.ROOT).contains(textoBusqueda))
+                .toList();
         recursosDTO.setIngredientes(listaIngredientes);
 
         List<Categoria> categoriasActivas = repositorioCategoria

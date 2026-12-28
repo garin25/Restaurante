@@ -5,12 +5,13 @@ import { useCarrito } from '../hooks/useCarrito';
 import {
     useCartaPublica,
     useCartaQR,
+    usePagarMesa,
     usePagarPedido,
     useSolicitarCuentaMesa,
     useSeguimientoPedidosPorMesa,
 } from '../hooks/useCartaQR';
 import type { CartaPublicaResponse } from '../interfaces/carta.interface';
-import type { ItemCuentaMesa } from '../interfaces/pedido.interface';
+import type { ItemCuentaMesa, PedidoSeguimientoMesa } from '../interfaces/pedido.interface';
 import type { Producto } from '../interfaces/producto.interface';
 
 function obtenerOSesionMesaId(storageKey: string): string {
@@ -48,6 +49,31 @@ const obtenerEstiloIdentidadCarta = (carta: CartaPublicaResponse): EstiloIdentid
         '--color-secundario': carta.colorSecundario ?? '#0f172a',
         fontFamily: `"${tipografia}", ${familia}`,
     };
+};
+
+const AvisoPago = ({ resultado }: { resultado: string | null }) => {
+    if (resultado === 'ok') {
+        return (
+            <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">
+                ¡Pago confirmado! Recibimos tu pago.
+            </p>
+        );
+    }
+    if (resultado === 'error') {
+        return (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-900">
+                No se pudo completar el pago. Intentá nuevamente o pedí ayuda al personal.
+            </p>
+        );
+    }
+    if (resultado === 'pendiente') {
+        return (
+            <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+                Tu pago está pendiente de confirmación.
+            </p>
+        );
+    }
+    return null;
 };
 
 interface CatalogoCartaProps {
@@ -247,29 +273,21 @@ const ResumenCuentaMesa = ({
         )}
         {cuentaSolicitada && (
             <p role="status" className="text-center text-sm font-semibold text-emerald-700">
-                El camarero ya fue avisado y se acercará a tu mesa.
+                En breve el camarero se acercará a tu mesa.
             </p>
         )}
     </div>
 );
 
-const AccionPagoPedido = ({ pedidoId, pagado }: { pedidoId: number; pagado: boolean }) => {
+const AccionPagoPedido = ({ pedidoId }: { pedidoId: number }) => {
     const pagarPedidoMutation = usePagarPedido();
-
-    if (pagado) {
-        return (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-emerald-800">
-                Pagado
-            </span>
-        );
-    }
 
     return (
         <button
             type="button"
             disabled={pagarPedidoMutation.isPending}
             onClick={() => pagarPedidoMutation.mutate(pedidoId)}
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-sky-600 px-3 py-2 text-sm font-bold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-3 py-2 text-sm font-bold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
             <CreditCard className="h-4 w-4" />
             {pagarPedidoMutation.isPending ? 'Preparando pago...' : 'Pagar con Mercado Pago'}
@@ -277,14 +295,127 @@ const AccionPagoPedido = ({ pedidoId, pagado }: { pedidoId: number; pagado: bool
     );
 };
 
+const AccionPagoMesa = ({
+    restauranteId,
+    numeroMesa,
+    totalPendiente,
+}: {
+    restauranteId: string | undefined;
+    numeroMesa: number;
+    totalPendiente: number;
+}) => {
+    const pagarMesaMutation = usePagarMesa(restauranteId, numeroMesa);
+
+    return (
+        <button
+            type="button"
+            disabled={pagarMesaMutation.isPending || totalPendiente <= 0}
+            onClick={() => pagarMesaMutation.mutate()}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-3 text-center text-sm font-bold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+            <CreditCard className="h-4 w-4 shrink-0" />
+            {pagarMesaMutation.isPending
+                ? 'Preparando pago...'
+                : `Pagar con Mercado Pago ($${totalPendiente.toFixed(2)})`}
+        </button>
+    );
+};
+
+const obtenerTotalPendienteMesa = (pedidos: PedidoSeguimientoMesa[]) =>
+    pedidos.reduce((total, pedido) => {
+        if (pedido.pagado) return total;
+        const precioFinal = typeof pedido.precioFinal === 'number'
+            && Number.isFinite(pedido.precioFinal)
+            ? pedido.precioFinal
+            : null;
+        const subtotales = pedido.detalles.map((detalle) => {
+            const cantidad = Number(detalle.cantidad);
+            if (typeof detalle.subtotal === 'number'
+                && Number.isFinite(detalle.subtotal)
+            ) {
+                return detalle.subtotal;
+            }
+            return typeof detalle.precioUnitario === 'number'
+                && Number.isFinite(detalle.precioUnitario)
+                ? detalle.precioUnitario * cantidad
+                : null;
+        });
+        const tieneTodosLosSubtotales = subtotales.length > 0
+            && subtotales.every((subtotal): subtotal is number => subtotal !== null);
+        const subtotalPedido = tieneTodosLosSubtotales
+            ? subtotales.reduce((subtotal, actual) => subtotal + actual, 0)
+            : precioFinal ?? subtotales.reduce<number>(
+                (subtotal, actual) => subtotal + (actual ?? 0),
+                0
+            );
+        return total + subtotalPedido;
+    }, 0);
+
+const TarjetaPedidoMesa = ({
+    pedido,
+    pagoAlPedir,
+}: {
+    pedido: PedidoSeguimientoMesa;
+    pagoAlPedir: boolean;
+}) => {
+    const estado = pedido.pagado
+        ? { label: 'Pagado', clase: 'bg-emerald-100 text-emerald-800' }
+        : pedido.estado === 'LISTO'
+            ? { label: 'Listo', clase: 'bg-emerald-100 text-emerald-800' }
+            : (
+                ESTADOS_COMENSAL[pedido.estado] ?? {
+                    label: pedido.estado,
+                    clase: 'bg-slate-200 text-slate-700',
+                }
+            );
+
+    return (
+        <article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+            <div className="flex items-center justify-between gap-2">
+                <h3 className="min-w-0 truncate text-sm font-bold text-slate-800">
+                    Pedido #{pedido.id}
+                </h3>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap ${estado.clase}`}>
+                    {estado.label}
+                </span>
+            </div>
+            <div className="mt-2 min-w-0">
+                <ul className="space-y-0.5 text-xs text-slate-600">
+                    {pedido.detalles.map((detalle) => (
+                        <li key={detalle.id}>
+                            <span className="font-semibold text-slate-800">{detalle.cantidad}x</span>{' '}
+                            {detalle.nombreProducto}
+                        </li>
+                    ))}
+                </ul>
+                {(pedido.estado === 'PENDIENTE' || pedido.estado === 'EN_COCINA') && (
+                    <p className="mt-1 text-xs font-semibold text-amber-700">
+                        Demora estimada: ~{pedido.minutosDemoraEstimada ?? 15} min
+                    </p>
+                )}
+            </div>
+            {pagoAlPedir && !pedido.pagado && (
+                <div className="mt-3 flex flex-col gap-2 border-t border-slate-100 pt-3">
+                    <span className="self-start rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
+                        Pendiente de pago
+                    </span>
+                    <AccionPagoPedido pedidoId={pedido.id} />
+                </div>
+            )}
+        </article>
+    );
+};
+
 const SeguimientoPedidosMesa = ({
     restauranteId,
     numeroMesa,
     sesionMesaId,
+    pagoAlPedir,
 }: {
     restauranteId: string | undefined;
     numeroMesa: number;
     sesionMesaId: string;
+    pagoAlPedir: boolean;
 }) => {
     const {
         pedidosActivosMesa,
@@ -300,6 +431,7 @@ const SeguimientoPedidosMesa = ({
         sesionMesaId
     );
     const solicitarCuentaMutation = useSolicitarCuentaMesa(restauranteId, numeroMesa);
+    const totalPendienteMesa = obtenerTotalPendienteMesa(pedidosActivosMesa);
 
     return (
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -316,44 +448,22 @@ const SeguimientoPedidosMesa = ({
                 <p className="text-sm text-slate-500">No hay pedidos activos en esta mesa.</p>
             )}
             <div className="space-y-2">
-                {pedidosActivosMesa.map((pedido) => {
-                    const badge = ESTADOS_COMENSAL[pedido.estado] ?? {
-                        label: pedido.estado,
-                        clase: 'bg-slate-200 text-slate-700',
-                    };
-                    return (
-                        <article
-                            key={pedido.id}
-                            className="flex flex-col gap-2 rounded-xl border border-slate-100 p-3"
-                        >
-                            <div className="flex items-center justify-between gap-2">
-                                <h3 className="text-sm font-bold text-slate-800">Pedido #{pedido.id}</h3>
-                                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${badge.clase}`}>
-                                    {badge.label}
-                                </span>
-                            </div>
-                            <div className="min-w-0">
-                                <ul className="space-y-0.5 text-xs text-slate-600">
-                                    {pedido.detalles.map((detalle) => (
-                                        <li key={detalle.id}>
-                                            <span className="font-semibold text-slate-800">{detalle.cantidad}x</span>{' '}
-                                            {detalle.nombreProducto}
-                                        </li>
-                                    ))}
-                                </ul>
-                                {(pedido.estado === 'PENDIENTE' || pedido.estado === 'EN_COCINA') && (
-                                    <p className="mt-1 text-xs font-semibold text-amber-700">
-                                        Demora estimada: ~{pedido.minutosDemoraEstimada ?? 15} min
-                                    </p>
-                                )}
-                            </div>
-                            <div className="flex justify-end">
-                                <AccionPagoPedido pedidoId={pedido.id} pagado={pedido.pagado} />
-                            </div>
-                        </article>
-                    );
-                })}
+                {pedidosActivosMesa.map((pedido) => (
+                    <TarjetaPedidoMesa
+                        key={pedido.id}
+                        pedido={pedido}
+                        pagoAlPedir={pagoAlPedir}
+                    />
+                ))}
             </div>
+            {!isLoading && !isError && !pagoAlPedir
+                && pedidosActivosMesa.some((pedido) => !pedido.pagado) && (
+                    <AccionPagoMesa
+                        restauranteId={restauranteId}
+                        numeroMesa={numeroMesa}
+                        totalPendiente={totalPendienteMesa}
+                    />
+                )}
             {!isLoading && !isError && (
                 <ResumenCuentaMesa
                     itemsCuenta={itemsCuenta}
@@ -419,6 +529,7 @@ const CartaQRSoloLectura = ({ restauranteId }: { restauranteId: string | undefin
             </header>
 
             <main className="mx-auto max-w-6xl space-y-6 px-4 pt-4">
+                <AvisoPago resultado={searchParams.get('pago')} />
                 <p className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-900">
                     Consultá nuestra carta y llamá al camarero para hacer tu pedido.
                 </p>
@@ -427,6 +538,7 @@ const CartaQRSoloLectura = ({ restauranteId }: { restauranteId: string | undefin
                         restauranteId={restauranteId}
                         numeroMesa={numeroMesa}
                         sesionMesaId={sesionMesaId}
+                        pagoAlPedir={carta.pagoAlPedir}
                     />
                 )}
                 <CatalogoCarta carta={carta} modoSoloLectura />
@@ -529,6 +641,7 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
             </header>
 
             <main className="mx-auto max-w-6xl space-y-6 px-4 pt-4">
+                <AvisoPago resultado={searchParams.get('pago')} />
                 {/* Pedidos activos de esta mesa */}
                 {pedidosActivosMesa.length > 0 && (
                     <section className="space-y-2">
@@ -536,46 +649,22 @@ const CartaQRInteractiva = ({ restauranteId }: { restauranteId: string | undefin
                             Tus Pedidos en esta Mesa
                         </h2>
                         <div className="space-y-2">
-                            {pedidosActivosMesa.map((pedido) => {
-                                const badge = ESTADOS_COMENSAL[pedido.estado] ?? {
-                                    label: pedido.estado,
-                                    clase: 'bg-slate-200 text-slate-700',
-                                };
-                                return (
-                                    <div
-                                        key={pedido.id}
-                                        className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
-                                    >
-                                        <div className="flex items-center justify-between gap-2">
-                                            <p className="font-bold text-slate-800 text-sm">
-                                                Pedido #{pedido.id}
-                                            </p>
-                                            <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap ${badge.clase}`}>
-                                                {badge.label}
-                                            </span>
-                                        </div>
-                                        <div className="min-w-0">
-                                            <ul className="space-y-0.5 text-xs text-[var(--color-primario)]">
-                                                {pedido.detalles.map((detalle) => (
-                                                    <li key={detalle.id}>
-                                                        <span className="font-semibold">{detalle.cantidad}x</span>{' '}
-                                                        {detalle.nombreProducto}
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                            {(pedido.estado === 'PENDIENTE' || pedido.estado === 'EN_COCINA') && (
-                                                <p className="mt-1 text-xs font-semibold text-amber-700">
-                                                    Demora estimada: ~{pedido.minutosDemoraEstimada ?? 15} min
-                                                </p>
-                                            )}
-                                        </div>
-                                        <div className="flex justify-end">
-                                            <AccionPagoPedido pedidoId={pedido.id} pagado={pedido.pagado} />
-                                        </div>
-                                    </div>
-                                );
-                            })}
+                            {pedidosActivosMesa.map((pedido) => (
+                                <TarjetaPedidoMesa
+                                    key={pedido.id}
+                                    pedido={pedido}
+                                    pagoAlPedir={carta.pagoAlPedir}
+                                />
+                            ))}
                         </div>
+                        {!carta.pagoAlPedir
+                            && pedidosActivosMesa.some((pedido) => !pedido.pagado) && (
+                                <AccionPagoMesa
+                                    restauranteId={restauranteId}
+                                    numeroMesa={numeroMesa}
+                                    totalPendiente={obtenerTotalPendienteMesa(pedidosActivosMesa)}
+                                />
+                            )}
                         <ResumenCuentaMesa
                             itemsCuenta={itemsCuenta}
                             totalCuenta={totalCuenta}

@@ -21,6 +21,7 @@ import { obtenerTipoIngredienteUI } from '../utils/tipoIngredienteUI';
 import type { Ingrediente } from '../interfaces/ingrediente.interface';
 import {
   actualizarPersonalizacionRequest,
+  actualizarModoPagoRequest,
   conectarMercadoPagoRequest,
   consultaIngredientes,
   consultaEstadoMercadoPago,
@@ -48,6 +49,15 @@ type SeccionDashboard = 'metricas' | 'stock' | 'personalizacion';
 
 const COLOR_PRIMARIO_PREDETERMINADO = '#f97316';
 const COLOR_SECUNDARIO_PREDETERMINADO = '#0f172a';
+const TIPOS_INGREDIENTE = [
+  { valor: 'CARNE', etiqueta: 'Carne' },
+  { valor: 'PANIFICADO', etiqueta: 'Panificado' },
+  { valor: 'LACTEO', etiqueta: 'Lácteo' },
+  { valor: 'VERDURA', etiqueta: 'Verdura' },
+  { valor: 'BEBIDA', etiqueta: 'Bebida' },
+  { valor: 'CONDIMENTO', etiqueta: 'Condimento' },
+  { valor: 'OTRO', etiqueta: 'Otro' },
+];
 
 const familiaTipografica = (tipografia: string | null) => {
   switch (tipografia) {
@@ -65,6 +75,7 @@ export const DashboardAdmin = () => {
   const queryClient = useQueryClient();
   const [seccion, setSeccion] = useState<SeccionDashboard>('metricas');
   const [busqueda, setBusqueda] = useState('');
+  const [tipoIngrediente, setTipoIngrediente] = useState('');
   const [cantidades, setCantidades] = useState<Record<number, string>>({});
   const [personalizacionEditada, setPersonalizacionEditada] = useState<PersonalizacionRestaurante | null>(null);
   const [subiendoLogo, setSubiendoLogo] = useState(false);
@@ -75,7 +86,9 @@ export const DashboardAdmin = () => {
   const esAdmin = user?.rolPrincipal === 'ROLE_ADMIN';
 
   const metricasQuery = useQuery(consultaMetricasAdmin(restauranteId, esAdmin));
-  const ingredientesQuery = useQuery(consultaIngredientes(restauranteId, esAdmin));
+  const ingredientesQuery = useQuery(
+    consultaIngredientes(restauranteId, esAdmin, tipoIngrediente || undefined, busqueda)
+  );
   const restauranteQuery = useQuery(consultaMiRestaurante(restauranteId, esAdmin));
   const mercadoPagoQuery = useQuery(consultaEstadoMercadoPago(restauranteId, esAdmin));
 
@@ -117,13 +130,24 @@ export const DashboardAdmin = () => {
     },
   });
 
+  const modoPagoMutation = useMutation({
+    mutationFn: actualizarModoPagoRequest,
+    onSuccess: (restauranteActualizado) => {
+      queryClient.setQueryData(['mi-restaurante', restauranteId], restauranteActualizado);
+      toast.success('Modo de pago actualizado');
+    },
+    onError: (error: unknown) => {
+      toast.error(extraerMensajeError(error, 'No se pudo actualizar el modo de pago'));
+    },
+  });
+
   const reponerMutation = useMutation({
     mutationFn: async ({ id, cantidad }: { id: number; cantidad: number }) => {
       await api.patch(`/api/rest/ingredientes/${id}/stock`, { cantidad });
       return id;
     },
     onSuccess: (id) => {
-      const ingrediente = ingredientesQuery.data?.find((item) => item.id === id);
+      const ingrediente = ingredientesQuery.data?.ingredientes.find((item) => item.id === id);
       toast.success(`Stock de ${ingrediente?.nombre ?? 'ingrediente'} actualizado`);
       queryClient.invalidateQueries({ queryKey: ['ingredientes', restauranteId] });
       queryClient.invalidateQueries({ queryKey: ['recursos', restauranteId] });
@@ -167,9 +191,7 @@ export const DashboardAdmin = () => {
   const ticketPromedio = metricas && metricas.cantidadPedidosHoy > 0
     ? metricas.totalVendidoHoy / metricas.cantidadPedidosHoy
     : 0;
-  const ingredientesFiltrados = (ingredientesQuery.data ?? []).filter((ingrediente) =>
-    ingrediente.nombre.toLocaleLowerCase('es').includes(busqueda.trim().toLocaleLowerCase('es')),
-  );
+  const ingredientesFiltrados = ingredientesQuery.data?.ingredientes ?? [];
 
   const reponerStock = (event: React.FormEvent<HTMLFormElement>, ingrediente: Ingrediente) => {
     event.preventDefault();
@@ -281,6 +303,37 @@ export const DashboardAdmin = () => {
             </button>
           )}
         </div>
+      </section>
+
+      <section
+        aria-labelledby="modo-pago-title"
+        className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div>
+          <h2 id="modo-pago-title" className="font-bold text-slate-900">Modo de cobro</h2>
+          <p className="text-sm text-slate-500">
+            {restauranteQuery.data?.pagoAlPedir
+              ? 'Cada pedido se paga por separado al realizarlo.'
+              : 'La mesa paga una sola cuenta consolidada al pedirla.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={restauranteQuery.data?.pagoAlPedir ?? false}
+          aria-label="Cobrar cada pedido al realizarlo"
+          disabled={restauranteQuery.isLoading || modoPagoMutation.isPending}
+          onClick={() => modoPagoMutation.mutate(!(restauranteQuery.data?.pagoAlPedir ?? false))}
+          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+            restauranteQuery.data?.pagoAlPedir ? 'bg-orange-600' : 'bg-slate-300'
+          }`}
+        >
+          <span
+            className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+              restauranteQuery.data?.pagoAlPedir ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
+        </button>
       </section>
 
       <div className="no-scrollbar flex min-w-0 gap-2 overflow-x-auto border-b border-slate-200" role="tablist" aria-label="Secciones del dashboard">
@@ -438,17 +491,32 @@ export const DashboardAdmin = () => {
               <h2 className="text-xl font-bold text-slate-900 md:font-semibold">Inventario de ingredientes</h2>
               <p className="mt-1 text-sm text-slate-500">Los ingredientes bajo el mínimo configurado necesitan reposición.</p>
             </div>
-            <label className="relative block w-full sm:max-w-xs">
-              <span className="sr-only">Buscar ingrediente</span>
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={busqueda}
-                onChange={(event) => setBusqueda(event.target.value)}
-                placeholder="Buscar ingrediente..."
-                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
-              />
-            </label>
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              <label className="relative block w-full sm:max-w-xs">
+                <span className="sr-only">Buscar ingrediente</span>
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={busqueda}
+                  onChange={(event) => setBusqueda(event.target.value)}
+                  placeholder="Buscar ingrediente..."
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+                />
+              </label>
+              <label>
+                <span className="sr-only">Filtrar por tipo de ingrediente</span>
+                <select
+                  value={tipoIngrediente}
+                  onChange={(event) => setTipoIngrediente(event.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100 sm:w-48"
+                >
+                  <option value="">Todos</option>
+                  {TIPOS_INGREDIENTE.map(({ valor, etiqueta }) => (
+                    <option key={valor} value={valor}>{etiqueta}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
           </div>
 
           {ingredientesQuery.isLoading ? (
@@ -461,7 +529,9 @@ export const DashboardAdmin = () => {
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               {ingredientesFiltrados.length === 0 ? (
                 <p className="p-8 text-center text-sm text-slate-500">
-                  {busqueda ? 'No hay ingredientes que coincidan con la búsqueda.' : 'Todavía no hay ingredientes cargados.'}
+                  {busqueda || tipoIngrediente
+                    ? 'No hay ingredientes que coincidan con los filtros.'
+                    : 'Todavía no hay ingredientes cargados.'}
                 </p>
               ) : (
                 <div className="overflow-x-auto">

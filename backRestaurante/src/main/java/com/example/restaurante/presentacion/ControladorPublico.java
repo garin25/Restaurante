@@ -1,6 +1,7 @@
 package com.example.restaurante.presentacion;
 
 import com.example.restaurante.dominio.ServicioCategoria;
+import com.example.restaurante.dominio.MercadoPagoService;
 import com.example.restaurante.dominio.ServicioRestaurante;
 import com.example.restaurante.dominio.ServicioStock;
 import com.example.restaurante.dto.CartaPublicaResponse;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/public/restaurantes/{restauranteId}")
@@ -27,6 +29,7 @@ public class ControladorPublico {
 
     private final RepositorioRestaurante repositorioRestaurante;
     private final RepositorioPedido repositorioPedido;
+    private final MercadoPagoService mercadoPagoService;
     private final ServicioCategoria servicioCategoria;
     private final ServicioRestaurante servicioRestaurante;
     private final ServicioStock servicioStock;
@@ -35,12 +38,14 @@ public class ControladorPublico {
     public ControladorPublico(
             RepositorioRestaurante repositorioRestaurante,
             RepositorioPedido repositorioPedido,
+            MercadoPagoService mercadoPagoService,
             ServicioCategoria servicioCategoria,
             ServicioRestaurante servicioRestaurante,
             ServicioStock servicioStock,
             SimpMessagingTemplate messagingTemplate) {
         this.repositorioRestaurante = repositorioRestaurante;
         this.repositorioPedido = repositorioPedido;
+        this.mercadoPagoService = mercadoPagoService;
         this.servicioCategoria = servicioCategoria;
         this.servicioRestaurante = servicioRestaurante;
         this.servicioStock = servicioStock;
@@ -61,6 +66,7 @@ public class ControladorPublico {
                 restaurante.getColorPrimario(),
                 restaurante.getColorSecundario(),
                 restaurante.getTipografia(),
+                restaurante.isPagoAlPedir(),
                 categorias,
                 productos
         ));
@@ -133,6 +139,19 @@ public class ControladorPublico {
                         .map(PedidoMesaActivaResponse::desde)
                         .toList()
         );
+    }
+
+    @PostMapping("/mesas/{numeroMesa}/pagar")
+    public ResponseEntity<Map<String, String>> pagarMesa(
+            @PathVariable Long restauranteId,
+            @PathVariable Integer numeroMesa) {
+        if (numeroMesa < 1) {
+            return ResponseEntity.badRequest().build();
+        }
+        return ResponseEntity.ok(Map.of(
+                "initPoint",
+                mercadoPagoService.crearPreferenciaMesa(restauranteId, numeroMesa)
+        ));
     }
 
     @PostMapping("/mesas/{sesionMesaId}/pedir-cuenta")

@@ -10,4 +10,5 @@ export interface MiRestauranteResponse extends PersonalizacionRestaurante {
   nombre: string;
   slug: string;
   codigoInvitacion: string;
+  pagoAlPedir: boolean;
 }
