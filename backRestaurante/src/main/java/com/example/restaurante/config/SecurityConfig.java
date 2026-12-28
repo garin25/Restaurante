@@ -14,7 +14,10 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.Http403ForbiddenEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.util.AntPathMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -26,6 +29,7 @@ import java.util.List;
 public class SecurityConfig {
 
     private static final Logger logger = LoggerFactory.getLogger(SecurityConfig.class);
+    private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
     private final JwtAuthenticationFilter jwtAuthFilter;
 
     // Ya no pedimos el UsuarioRepository aquí
@@ -41,15 +45,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authRequest -> authRequest
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/rest/pedidos/*/pagar",
-                                "/api/rest/pedidos/{id}/pagar"
-                        ).permitAll()
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/public/restaurantes/*/mesas/*/pagar"
-                        ).permitAll()
+                        .requestMatchers(endpointPost("/api/rest/pedidos/*/pagar")).permitAll()
+                        .requestMatchers(endpointPost("/api/public/restaurantes/*/mesas/*/pagar")).permitAll()
                         .requestMatchers("/api/public/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/rest/public/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/rest/push/public-key").permitAll()
@@ -62,6 +59,16 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exceptionHandling -> exceptionHandling
+                        .authenticationEntryPoint((request, response, exception) -> {
+                            logger.warn(
+                                    "401/403 EntryPoint en {} {} causa={}",
+                                    request.getMethod(),
+                                    request.getRequestURI(),
+                                    exception.getMessage(),
+                                    exception
+                            );
+                            new Http403ForbiddenEntryPoint().commence(request, response, exception);
+                        })
                         .accessDeniedHandler((request, response, exception) -> {
                             Authentication authentication =
                                     SecurityContextHolder.getContext().getAuthentication();
@@ -85,6 +92,20 @@ public class SecurityConfig {
                 )
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
+    }
+
+    private static RequestMatcher endpointPost(String pathPattern) {
+        return request -> {
+            if (!HttpMethod.POST.matches(request.getMethod())) {
+                return false;
+            }
+            String contextPath = request.getContextPath();
+            String requestPath = request.getRequestURI();
+            if (!contextPath.isEmpty() && requestPath.startsWith(contextPath)) {
+                requestPath = requestPath.substring(contextPath.length());
+            }
+            return PATH_MATCHER.match(pathPattern, requestPath);
+        };
     }
 
     @Bean
