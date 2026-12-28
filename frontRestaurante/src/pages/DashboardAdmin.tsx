@@ -94,10 +94,16 @@ export const DashboardAdmin = () => {
 
   useEffect(() => {
     if (resultadoMercadoPago !== 'ok' && resultadoMercadoPago !== 'error') return;
+    if (resultadoMercadoPago === 'ok' && (!restauranteId || mercadoPagoQuery.isLoading)) return;
 
     if (avisoMercadoPagoMostrado.current !== resultadoMercadoPago) {
-      if (resultadoMercadoPago === 'ok') {
+      if (resultadoMercadoPago === 'ok' && mercadoPagoQuery.data?.conectado) {
         toast.success('Mercado Pago conectado correctamente');
+      } else if (resultadoMercadoPago === 'ok') {
+        toast.error(
+          mercadoPagoQuery.data?.error
+            ?? 'No se pudo verificar la conexión con Mercado Pago'
+        );
       } else {
         toast.error('No se pudo conectar Mercado Pago');
       }
@@ -109,7 +115,13 @@ export const DashboardAdmin = () => {
       nextParams.delete('mp');
       return nextParams;
     }, { replace: true });
-  }, [resultadoMercadoPago, setSearchParams]);
+  }, [
+    resultadoMercadoPago,
+    setSearchParams,
+    restauranteId,
+    mercadoPagoQuery.data,
+    mercadoPagoQuery.isLoading,
+  ]);
 
   const personalizacion: PersonalizacionRestaurante = personalizacionEditada ?? {
     logoUrl: restauranteQuery.data?.logoUrl ?? null,
@@ -293,14 +305,21 @@ export const DashboardAdmin = () => {
               </button>
             </>
           ) : (
-            <button
-              type="button"
-              disabled={conectarMercadoPagoMutation.isPending}
-              onClick={() => conectarMercadoPagoMutation.mutate()}
-              className="rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {conectarMercadoPagoMutation.isPending ? 'Conectando...' : 'Conectar Mercado Pago'}
-            </button>
+            <>
+              {mercadoPagoQuery.data?.error && (
+                <span role="alert" className="text-sm text-amber-800">
+                  {mercadoPagoQuery.data.error}
+                </span>
+              )}
+              <button
+                type="button"
+                disabled={conectarMercadoPagoMutation.isPending}
+                onClick={() => conectarMercadoPagoMutation.mutate()}
+                className="rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {conectarMercadoPagoMutation.isPending ? 'Conectando...' : 'Conectar Mercado Pago'}
+              </button>
+            </>
           )}
         </div>
       </section>

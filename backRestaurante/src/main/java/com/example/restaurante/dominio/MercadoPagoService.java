@@ -10,6 +10,7 @@ import com.example.restaurante.infraestructura.RepositorioRestaurante;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -54,7 +56,7 @@ public class MercadoPagoService {
     private final RepositorioPedido repositorioPedido;
     private final PushNotificationService pushNotificationService;
     private final SimpMessagingTemplate messagingTemplate;
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient;
     private final SecureRandom secureRandom = new SecureRandom();
     private final String clientId;
     private final String clientSecret;
@@ -63,6 +65,7 @@ public class MercadoPagoService {
     private final String frontendUrl;
     private final String backendUrl;
 
+    @Autowired
     public MercadoPagoService(
             RepositorioRestaurante repositorioRestaurante,
             RepositorioPedido repositorioPedido,
@@ -74,10 +77,38 @@ public class MercadoPagoService {
             @Value("${mercadopago.token-secret:}") String tokenSecret,
             @Value("${mercadopago.frontend-url:}") String frontendUrl,
             @Value("${mercadopago.backend-url:}") String backendUrl) {
+        this(
+                repositorioRestaurante,
+                repositorioPedido,
+                pushNotificationService,
+                messagingTemplate,
+                clientId,
+                clientSecret,
+                redirectUri,
+                tokenSecret,
+                frontendUrl,
+                backendUrl,
+                RestClient.create()
+        );
+    }
+
+    MercadoPagoService(
+            RepositorioRestaurante repositorioRestaurante,
+            RepositorioPedido repositorioPedido,
+            PushNotificationService pushNotificationService,
+            SimpMessagingTemplate messagingTemplate,
+            String clientId,
+            String clientSecret,
+            String redirectUri,
+            String tokenSecret,
+            String frontendUrl,
+            String backendUrl,
+            RestClient restClient) {
         this.repositorioRestaurante = repositorioRestaurante;
         this.repositorioPedido = repositorioPedido;
         this.pushNotificationService = pushNotificationService;
         this.messagingTemplate = messagingTemplate;
+        this.restClient = restClient;
         this.clientId = clientId;
         this.clientSecret = clientSecret;
         this.redirectUri = redirectUri;
@@ -156,14 +187,31 @@ public class MercadoPagoService {
 
     public EstadoMercadoPago obtenerEstado(Long restauranteId) {
         Restaurante restaurante = obtenerRestaurante(restauranteId);
-        return new EstadoMercadoPago(
-                restaurante.isMpConectado(),
-                restaurante.isMpConectado() ? restaurante.getMpUserId() : null
-        );
+        if (!restaurante.isMpConectado()) {
+            return new EstadoMercadoPago(false, null, null);
+        }
+        if (!StringUtils.hasText(restaurante.getMpAccessToken())) {
+            logger.warn("El restaurante {} figura conectado a Mercado Pago pero no tiene access token.", restauranteId);
+            return estadoMercadoPagoInvalido();
+        }
+        try {
+            if (!StringUtils.hasText(descifrarToken(restaurante.getMpAccessToken()))) {
+                throw new IllegalStateException("El access token de Mercado Pago está vacío.");
+            }
+            return new EstadoMercadoPago(true, restaurante.getMpUserId(), null);
+        } catch (IllegalStateException | ResponseStatusException exception) {
+            logger.error("No se pudo validar el access token de Mercado Pago para el restaurante {}.",
+                    restauranteId, exception);
+            return estadoMercadoPagoInvalido();
+        }
     }
 
     public void desconectar(Long restauranteId) {
         Restaurante restaurante = obtenerRestaurante(restauranteId);
+        limpiarConexionMercadoPago(restaurante);
+    }
+
+    private void limpiarConexionMercadoPago(Restaurante restaurante) {
         restaurante.setMpAccessToken(null);
         restaurante.setMpRefreshToken(null);
         restaurante.setMpUserId(null);
@@ -174,10 +222,11 @@ public class MercadoPagoService {
     public String crearPreferencia(Long pedidoId) {
         Pedido pedido = repositorioPedido.findById(pedidoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido no encontrado."));
-        Restaurante restaurante = pedido.getRestaurante();
-        if (restaurante == null) {
+        Restaurante restaurantePedido = pedido.getRestaurante();
+        if (restaurantePedido == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El pedido no pertenece a un restaurante.");
         }
+        Restaurante restaurante = obtenerRestaurante(restaurantePedido.getId());
         validarMercadoPagoConectado(restaurante);
         List<Pedido> pedidosParaPagar;
         if (!restaurante.isPagoAlPedir() && pedido.getNumeroMesa() != null) {
@@ -188,7 +237,7 @@ public class MercadoPagoService {
             }
             pedidosParaPagar = List.of(pedido);
         }
-        return crearPreferencia(pedidosParaPagar, crearReferenciaPago(pedidosParaPagar));
+        return crearPreferencia(pedidosParaPagar, crearReferenciaPago(pedidosParaPagar), restaurante);
     }
 
     public String crearPreferenciaMesa(Long restauranteId, Integer numeroMesa) {
@@ -204,12 +253,14 @@ public class MercadoPagoService {
             );
         }
         List<Pedido> pedidosParaPagar = obtenerPedidosNoPagadosDeMesa(restaurante, numeroMesa);
-        return crearPreferencia(pedidosParaPagar, crearReferenciaPago(pedidosParaPagar));
+        return crearPreferencia(pedidosParaPagar, crearReferenciaPago(pedidosParaPagar), restaurante);
     }
 
-    private String crearPreferencia(List<Pedido> pedidos, String referenciaPago) {
+    private String crearPreferencia(
+            List<Pedido> pedidos,
+            String referenciaPago,
+            Restaurante restaurante) {
         Pedido pedidoContexto = pedidos.get(0);
-        Restaurante restaurante = pedidoContexto.getRestaurante();
         Long restauranteId = restaurante.getId();
 
         List<Map<String, Object>> items = new ArrayList<>();
@@ -250,18 +301,39 @@ public class MercadoPagoService {
                 "auto_return", "approved"
         );
 
+        String accessToken = obtenerAccessToken(restaurante);
         try {
-            Map<String, Object> respuesta = restClient.post()
-                    .uri(API_URL + "/checkout/preferences")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .header("Authorization", "Bearer " + descifrarToken(restaurante.getMpAccessToken()))
-                    .body(body)
-                    .retrieve()
-                    .body(MAP_TYPE);
-            return textoRequerido(respuesta, "init_point");
+            return enviarPreferencia(body, accessToken);
+        } catch (HttpClientErrorException.Unauthorized unauthorized) {
+            logger.warn("Mercado Pago rechazó el access token del restaurante {} con HTTP 401; se renovará.",
+                    restauranteId, unauthorized);
+            String accessTokenRenovado = renovarAccessToken(restaurante);
+            if (!StringUtils.hasText(accessTokenRenovado)) {
+                throw errorMercadoPagoDesconectado();
+            }
+            try {
+                return enviarPreferencia(body, accessTokenRenovado);
+            } catch (HttpClientErrorException.Unauthorized unauthorizedRenovado) {
+                logger.error("Mercado Pago rechazó también el access token renovado del restaurante {}.",
+                        restauranteId, unauthorizedRenovado);
+                limpiarConexionMercadoPago(restaurante);
+                throw errorMercadoPagoDesconectado();
+            } catch (RestClientException | IllegalStateException exception) {
+                logger.error("Falló la creación de preferencia tras renovar el token del restaurante {}.",
+                        restauranteId, exception);
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "No se pudo crear el pago en Mercado Pago.",
+                        exception
+                );
+            }
         } catch (RestClientException | IllegalStateException exception) {
             logger.error("Mercado Pago rechazó la preferencia de pago {}.", referenciaPago, exception);
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "No se pudo crear el pago en Mercado Pago.");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "No se pudo crear el pago en Mercado Pago.",
+                    exception
+            );
         }
     }
 
@@ -272,6 +344,92 @@ public class MercadoPagoService {
                     "Para generar el QR el admin debe conectar su Mercado Pago"
             );
         }
+    }
+
+    private String obtenerAccessToken(Restaurante restaurante) {
+        validarMercadoPagoConectado(restaurante);
+        try {
+            String accessToken = descifrarToken(restaurante.getMpAccessToken());
+            if (!StringUtils.hasText(accessToken)) {
+                throw new IllegalStateException("El access token de Mercado Pago está vacío.");
+            }
+            return accessToken;
+        } catch (IllegalStateException | ResponseStatusException exception) {
+            logger.error("No se pudo leer o descifrar el access token de Mercado Pago para el restaurante {}.",
+                    restaurante.getId(), exception);
+            throw errorMercadoPagoDesconectado();
+        }
+    }
+
+    private String enviarPreferencia(Map<String, Object> body, String accessToken) {
+        Map<String, Object> respuesta = restClient.post()
+                .uri(API_URL + "/checkout/preferences")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("Authorization", "Bearer " + accessToken)
+                .body(body)
+                .retrieve()
+                .body(MAP_TYPE);
+        return textoRequerido(respuesta, "init_point");
+    }
+
+    private String renovarAccessToken(Restaurante restaurante) {
+        String accessToken;
+        String accessTokenCifrado;
+        String refreshTokenCifrado;
+        try {
+            if (!StringUtils.hasText(restaurante.getMpRefreshToken())) {
+                throw new IllegalStateException("No hay refresh token de Mercado Pago guardado.");
+            }
+            String refreshToken = descifrarToken(restaurante.getMpRefreshToken());
+            if (!StringUtils.hasText(refreshToken)) {
+                throw new IllegalStateException("El refresh token de Mercado Pago está vacío.");
+            }
+            requerirConfiguracionOAuth();
+            Map<String, Object> respuesta = restClient.post()
+                    .uri(API_URL + "/oauth/token")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of(
+                            "client_id", clientId,
+                            "client_secret", clientSecret,
+                            "grant_type", "refresh_token",
+                            "refresh_token", refreshToken
+                    ))
+                    .retrieve()
+                    .body(MAP_TYPE);
+
+            accessToken = textoRequerido(respuesta, "access_token");
+            String nuevoRefreshToken = textoOpcional(respuesta, "refresh_token");
+            accessTokenCifrado = cifrarToken(accessToken);
+            refreshTokenCifrado = StringUtils.hasText(nuevoRefreshToken)
+                    ? cifrarToken(nuevoRefreshToken)
+                    : restaurante.getMpRefreshToken();
+        } catch (RestClientException | ResponseStatusException | IllegalStateException exception) {
+            logger.error("Falló la renovación del token de Mercado Pago para el restaurante {}.",
+                    restaurante.getId(), exception);
+            limpiarConexionMercadoPago(restaurante);
+            return null;
+        }
+
+        restaurante.setMpAccessToken(accessTokenCifrado);
+        restaurante.setMpRefreshToken(refreshTokenCifrado);
+        restaurante.setMpConectado(true);
+        repositorioRestaurante.save(restaurante);
+        return accessToken;
+    }
+
+    private ResponseStatusException errorMercadoPagoDesconectado() {
+        return new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Para generar el QR el admin debe conectar su Mercado Pago"
+        );
+    }
+
+    private EstadoMercadoPago estadoMercadoPagoInvalido() {
+        return new EstadoMercadoPago(
+                false,
+                null,
+                "La conexión con Mercado Pago se venció o es inválida, volvé a conectarlo"
+        );
     }
 
     List<Pedido> obtenerPedidosNoPagadosDeMesa(Restaurante restaurante, Integer numeroMesa) {
@@ -438,6 +596,7 @@ public class MercadoPagoService {
             cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(claveToken(), "AES"), new GCMParameterSpec(128, iv));
             return new String(cipher.doFinal(decoder.decode(partes[1])), StandardCharsets.UTF_8);
         } catch (GeneralSecurityException | IllegalArgumentException exception) {
+            logger.error("Falló el descifrado AES-GCM de un token de Mercado Pago.", exception);
             throw new IllegalStateException("No se pudo descifrar el token de Mercado Pago.", exception);
         }
     }
@@ -554,6 +713,9 @@ public class MercadoPagoService {
         return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
     }
 
-    public record EstadoMercadoPago(boolean conectado, String userId) {
+    public record EstadoMercadoPago(boolean conectado, String userId, String error) {
+        public EstadoMercadoPago(boolean conectado, String userId) {
+            this(conectado, userId, null);
+        }
     }
 }

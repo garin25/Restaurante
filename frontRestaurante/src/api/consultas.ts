@@ -52,6 +52,7 @@ export const consultaMiRestaurante = (restauranteId?: number | null, enabled = t
 export interface EstadoMercadoPago {
     conectado: boolean;
     userId: string | null;
+    error?: string | null;
 }
 
 export const consultaEstadoMercadoPago = (restauranteId?: number | null, enabled = true) =>

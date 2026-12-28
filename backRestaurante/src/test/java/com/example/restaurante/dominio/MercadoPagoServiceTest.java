@@ -2,6 +2,8 @@ package com.example.restaurante.dominio;
 
 import com.example.restaurante.entidades.Restaurante;
 import com.example.restaurante.entidades.Pedido;
+import com.example.restaurante.entidades.DetallePedido;
+import com.example.restaurante.entidades.Producto;
 import com.example.restaurante.entidades.estado.EstadoPedido;
 import com.example.restaurante.infraestructura.RepositorioPedido;
 import com.example.restaurante.infraestructura.RepositorioRestaurante;
@@ -11,16 +13,26 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class MercadoPagoServiceTest {
@@ -100,12 +112,129 @@ class MercadoPagoServiceTest {
     }
 
     @Test
+    void estadoRechazaUnAccessTokenQueNoPuedeDescifrarse() {
+        Restaurante restaurante = new Restaurante();
+        restaurante.setId(4L);
+        restaurante.setMpConectado(true);
+        restaurante.setMpUserId("12345");
+        restaurante.setMpAccessToken("token-invalido");
+        when(repositorioRestaurante.findById(4L)).thenReturn(Optional.of(restaurante));
+
+        assertEquals(
+                new MercadoPagoService.EstadoMercadoPago(
+                        false,
+                        null,
+                        "La conexión con Mercado Pago se venció o es inválida, volvé a conectarlo"
+                ),
+                servicio.obtenerEstado(4L)
+        );
+    }
+
+    @Test
+    void estadoRechazaUnAccessTokenAusenteAunqueElFlagEsteActivo() {
+        Restaurante restaurante = new Restaurante();
+        restaurante.setId(4L);
+        restaurante.setMpConectado(true);
+        restaurante.setMpUserId("12345");
+        when(repositorioRestaurante.findById(4L)).thenReturn(Optional.of(restaurante));
+
+        assertEquals(
+                new MercadoPagoService.EstadoMercadoPago(
+                        false,
+                        null,
+                        "La conexión con Mercado Pago se venció o es inválida, volvé a conectarlo"
+                ),
+                servicio.obtenerEstado(4L)
+        );
+    }
+
+    @Test
+    void estadoSoloDevuelveConectadoSiElAccessTokenSePuedeDescifrar() {
+        Restaurante restaurante = new Restaurante();
+        restaurante.setId(4L);
+        restaurante.setMpConectado(true);
+        restaurante.setMpUserId("12345");
+        restaurante.setMpAccessToken(servicio.cifrarToken("access-token"));
+        when(repositorioRestaurante.findById(4L)).thenReturn(Optional.of(restaurante));
+
+        assertEquals(
+                new MercadoPagoService.EstadoMercadoPago(true, "12345", null),
+                servicio.obtenerEstado(4L)
+        );
+    }
+
+    @Test
+    void preferenciaBuscaElRestaurantePorIdYDesconectaSiFallaLaRenovacion() {
+        RestClient.Builder restClientBuilder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restClientBuilder).build();
+        MercadoPagoService servicioConMock = crearServicio(restClientBuilder.build());
+        Restaurante restaurante = prepararPedidoParaCobro();
+
+        server.expect(requestTo("https://api.mercadopago.com/checkout/preferences"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+        server.expect(requestTo("https://api.mercadopago.com/oauth/token"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"error\":\"invalid_grant\"}"));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> servicioConMock.crearPreferencia(9L)
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals(
+                "Para generar el QR el admin debe conectar su Mercado Pago",
+                exception.getReason()
+        );
+        assertFalse(restaurante.isMpConectado());
+        assertNull(restaurante.getMpAccessToken());
+        assertNull(restaurante.getMpRefreshToken());
+        assertNull(restaurante.getMpUserId());
+        verify(repositorioRestaurante).findById(7L);
+        server.verify();
+    }
+
+    @Test
+    void preferenciaRenuevaElTokenYReintentaUnaVez() {
+        RestClient.Builder restClientBuilder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restClientBuilder).build();
+        MercadoPagoService servicioConMock = crearServicio(restClientBuilder.build());
+        Restaurante restaurante = prepararPedidoParaCobro();
+
+        server.expect(requestTo("https://api.mercadopago.com/checkout/preferences"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+        server.expect(requestTo("https://api.mercadopago.com/oauth/token"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(
+                        "{\"access_token\":\"access-token-renovado\",\"refresh_token\":\"refresh-renovado\"}",
+                        MediaType.APPLICATION_JSON
+                ));
+        server.expect(requestTo("https://api.mercadopago.com/checkout/preferences"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(
+                        "{\"init_point\":\"https://checkout.example/pago\"}",
+                        MediaType.APPLICATION_JSON
+                ));
+
+        assertEquals("https://checkout.example/pago", servicioConMock.crearPreferencia(9L));
+        assertTrue(restaurante.isMpConectado());
+        assertEquals("access-token-renovado", servicioConMock.descifrarToken(restaurante.getMpAccessToken()));
+        assertEquals("refresh-renovado", servicioConMock.descifrarToken(restaurante.getMpRefreshToken()));
+        server.verify();
+    }
+
+    @Test
     void crearPreferenciaSinMercadoPagoConectadoDevuelveMensajeClaroDeBadRequest() {
         Restaurante restaurante = new Restaurante();
         restaurante.setId(7L);
         Pedido pedido = new Pedido();
         pedido.setId(9L);
         pedido.setRestaurante(restaurante);
+        when(repositorioRestaurante.findById(7L)).thenReturn(Optional.of(restaurante));
         when(repositorioPedido.findById(9L)).thenReturn(Optional.of(pedido));
 
         ResponseStatusException exception = assertThrows(
@@ -117,6 +246,51 @@ class MercadoPagoServiceTest {
         assertEquals(
                 "Para generar el QR el admin debe conectar su Mercado Pago",
                 exception.getReason()
+        );
+    }
+
+    private Restaurante prepararPedidoParaCobro() {
+        Restaurante restaurantePedido = new Restaurante();
+        restaurantePedido.setId(7L);
+
+        Restaurante restaurantePersistido = new Restaurante();
+        restaurantePersistido.setId(7L);
+        restaurantePersistido.setPagoAlPedir(true);
+        restaurantePersistido.setMpConectado(true);
+        restaurantePersistido.setMpAccessToken(servicio.cifrarToken("access-token-vencido"));
+        restaurantePersistido.setMpRefreshToken(servicio.cifrarToken("refresh-token"));
+        restaurantePersistido.setMpUserId("12345");
+
+        Producto producto = new Producto();
+        producto.setNombre("Milanesa");
+        DetallePedido detalle = new DetallePedido();
+        detalle.setCantidad((byte) 1);
+        detalle.setSubtotal(100.0);
+        detalle.setProducto(producto);
+        Pedido pedido = new Pedido();
+        pedido.setId(9L);
+        pedido.setRestaurante(restaurantePedido);
+        pedido.setPrecioFinal(100.0);
+        pedido.setDetalles(List.of(detalle));
+
+        when(repositorioPedido.findById(9L)).thenReturn(Optional.of(pedido));
+        when(repositorioRestaurante.findById(7L)).thenReturn(Optional.of(restaurantePersistido));
+        return restaurantePersistido;
+    }
+
+    private MercadoPagoService crearServicio(RestClient restClient) {
+        return new MercadoPagoService(
+                repositorioRestaurante,
+                repositorioPedido,
+                pushNotificationService,
+                messagingTemplate,
+                "client-id",
+                "client-secret",
+                "https://backend.example/api/rest/mercadopago/callback",
+                TOKEN_SECRET,
+                "https://frontend.example",
+                "https://backend.example",
+                restClient
         );
     }
 
