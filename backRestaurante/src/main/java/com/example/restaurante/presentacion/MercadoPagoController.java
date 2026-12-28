@@ -3,11 +3,15 @@ package com.example.restaurante.presentacion;
 import com.example.restaurante.dominio.MercadoPagoService;
 import com.example.restaurante.dominio.ServicioLoginImpl;
 import com.example.restaurante.entidades.Usuario;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,6 +27,8 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/rest")
 public class MercadoPagoController {
+
+    private static final Logger log = LoggerFactory.getLogger(MercadoPagoController.class);
 
     private final MercadoPagoService mercadoPagoService;
     private final ServicioLoginImpl servicioLogin;
@@ -73,7 +79,12 @@ public class MercadoPagoController {
 
     @PostMapping("/pedidos/{pedidoId}/pagar")
     public ResponseEntity<Map<String, String>> pagarPedido(@PathVariable Long pedidoId) {
-        return ResponseEntity.ok(Map.of("initPoint", mercadoPagoService.crearPreferencia(pedidoId)));
+        try {
+            return ResponseEntity.ok(Map.of("initPoint", mercadoPagoService.crearPreferencia(pedidoId)));
+        } catch (Exception ex) {
+            log.error("Error al crear preferencia de pago para pedido {}: {}", pedidoId, ex.getMessage(), ex);
+            return respuestaErrorPago(ex);
+        }
     }
 
     @PostMapping("/mesas/{numeroMesa}/pagar")
@@ -81,11 +92,23 @@ public class MercadoPagoController {
     public ResponseEntity<Map<String, String>> pagarMesa(
             @PathVariable Integer numeroMesa,
             Authentication authentication) {
-        Long restauranteId = obtenerRestauranteId(authentication);
-        return ResponseEntity.ok(Map.of(
-                "initPoint",
-                mercadoPagoService.crearPreferenciaMesa(restauranteId, numeroMesa)
-        ));
+        Long restauranteId = null;
+        try {
+            restauranteId = obtenerRestauranteId(authentication);
+            return ResponseEntity.ok(Map.of(
+                    "initPoint",
+                    mercadoPagoService.crearPreferenciaMesa(restauranteId, numeroMesa)
+            ));
+        } catch (Exception ex) {
+            log.error(
+                    "Error al crear preferencia de pago consolidado para restaurante {} mesa {}: {}",
+                    restauranteId,
+                    numeroMesa,
+                    ex.getMessage(),
+                    ex
+            );
+            return respuestaErrorPago(ex);
+        }
     }
 
     @PostMapping("/mercadopago/webhook")
@@ -127,5 +150,16 @@ public class MercadoPagoController {
 
     private String normalizarFrontendUrl() {
         return frontendUrl.endsWith("/") ? frontendUrl.substring(0, frontendUrl.length() - 1) : frontendUrl;
+    }
+
+    private ResponseEntity<Map<String, String>> respuestaErrorPago(Exception ex) {
+        HttpStatusCode status = ex instanceof ResponseStatusException responseStatusException
+                ? responseStatusException.getStatusCode()
+                : HttpStatus.INTERNAL_SERVER_ERROR;
+        String mensaje = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
+        return ResponseEntity.status(status).body(Map.of(
+                "error", "Error al procesar el pago",
+                "mensaje", mensaje
+        ));
     }
 }
