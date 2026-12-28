@@ -6,7 +6,7 @@ import { api } from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { extraerMensajeError } from '../utils/errorMessage';
+import { extraerMensajeError, extraerMensajeErrorPago } from '../utils/errorMessage';
 import {
     cerrarMesaRequest,
     consultaEstadoMercadoPago,
@@ -185,10 +185,7 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
         mutationFn: () => pagarPedidoRequest(pedido.id),
         onSuccess: setEnlacePago,
         onError: (error: unknown) => {
-            toast.error(extraerMensajeError(
-                error,
-                'Para generar el QR el admin debe conectar su Mercado Pago'
-            ));
+            toast.error(extraerMensajeErrorPago(error));
         },
     });
 
@@ -514,7 +511,10 @@ const PedidoCard = ({ pedido, cuentaSolicitada = false }: Props) => {
                                             setEnlacePago(null);
                                             if (user?.rolPrincipal === 'ROLE_ADMIN'
                                                 && estadoMercadoPagoQuery.data?.conectado === false) {
-                                                toast.error('Para generar el QR el admin debe conectar su Mercado Pago');
+                                                toast.error(
+                                                    estadoMercadoPagoQuery.data.error
+                                                        ?? 'No se pudo iniciar el pago. Intentá nuevamente.'
+                                                );
                                                 return;
                                             }
                                             generarPagoMutation.mutate();

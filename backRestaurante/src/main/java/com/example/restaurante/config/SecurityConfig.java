@@ -35,13 +35,17 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authRequest -> authRequest
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/rest/pedidos/*/pagar").permitAll()
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/public/restaurantes/*/mesas/*/pagar"
+                        ).permitAll()
                         .requestMatchers("/api/public/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/rest/public/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/rest/push/public-key").permitAll()
                         .requestMatchers("/api/rest/admin/mercadopago/**").hasAuthority("ROLE_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/rest/mercadopago/callback").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/rest/mercadopago/webhook").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/rest/pedidos/*/pagar").permitAll()
                         .requestMatchers("/api/rest/push/**").authenticated()
                         // ¡EL ENDPOINT DEL WEBSOCKET! (Abierto para el Handshake inicial)
                         .requestMatchers("/ws-restaurante/**").permitAll()

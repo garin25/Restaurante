@@ -10,7 +10,7 @@ import {
 } from '../api/consultas';
 import type { ItemCarrito } from '../interfaces/carta.interface';
 import type { ItemCuentaMesa, PedidoSeguimientoMesa } from '../interfaces/pedido.interface';
-import { extraerMensajeError } from '../utils/errorMessage';
+import { extraerMensajeError, extraerMensajeErrorPago } from '../utils/errorMessage';
 import { usePedidosRealtime } from './usePedidosRealtime';
 
 interface UseCartaQROptions {
@@ -131,10 +131,7 @@ export const usePagarPedido = () => useMutation({
         window.location.href = initPoint;
     },
     onError: (err: unknown) => {
-        toast.error(extraerMensajeError(
-            err,
-            'Para generar el QR el admin debe conectar su Mercado Pago'
-        ));
+        toast.error(extraerMensajeErrorPago(err));
     },
 });
 
@@ -147,10 +144,7 @@ export const usePagarMesa = (
         window.location.href = initPoint;
     },
     onError: (err: unknown) => {
-        toast.error(extraerMensajeError(
-            err,
-            'Para generar el QR el admin debe conectar su Mercado Pago'
-        ));
+        toast.error(extraerMensajeErrorPago(err));
     },
 });
 
@@ -194,7 +188,7 @@ export const useCartaQR = ({
                 try {
                     window.location.href = await pagarPedidoRequest(nuevoPedido.id);
                 } catch (err: unknown) {
-                    toast.error(extraerMensajeError(err, 'No se pudo iniciar el pago con Mercado Pago'));
+                    toast.error(extraerMensajeErrorPago(err));
                 }
                 return;
             }

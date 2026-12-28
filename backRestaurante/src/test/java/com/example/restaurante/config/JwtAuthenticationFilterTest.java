@@ -17,6 +17,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
 
 import java.util.Set;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -85,5 +86,26 @@ class JwtAuthenticationFilterTest {
         assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
         assertNull(SecurityContextHolder.getContext().getAuthentication());
         verifyNoInteractions(userDetailsService);
+    }
+
+    @Test
+    void noDejaQueUnJwtExpiradoBloqueeLosEndpointsPublicosDePago() throws Exception {
+        for (String path : List.of(
+                "/api/rest/pedidos/18/pagar",
+                "/api/public/restaurantes/4/mesas/2/pagar"
+        )) {
+            MockHttpServletRequest request = new MockHttpServletRequest();
+            request.setMethod("POST");
+            request.setServletPath(path);
+            request.addHeader("Authorization", "Bearer token-invalido");
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            AtomicBoolean filterChainContinued = new AtomicBoolean();
+
+            filter.doFilter(request, response, (req, res) -> filterChainContinued.set(true));
+
+            assertTrue(filterChainContinued.get(), path);
+            assertEquals(HttpServletResponse.SC_OK, response.getStatus(), path);
+        }
+        verifyNoInteractions(jwtService, userDetailsService);
     }
 }
