@@ -68,6 +68,11 @@ npm run dev
 ```
 
 Vite muestra la dirección local de la aplicación (por defecto, `http://localhost:5173`).
+## Video
+
+
+https://github.com/user-attachments/assets/176e3274-1ddd-4c9b-b937-58059d2bf509
+
 
 ## Capturas
 <img width="1587" height="730" alt="1r" src="https://github.com/user-attachments/assets/6d0f199c-a68c-4f06-af1f-83a84edea3f8" />
