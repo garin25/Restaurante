@@ -70,5 +70,13 @@ npm run dev
 Vite muestra la dirección local de la aplicación (por defecto, `http://localhost:5173`).
 
 ## Capturas
+<img width="1587" height="730" alt="1r" src="https://github.com/user-attachments/assets/6d0f199c-a68c-4f06-af1f-83a84edea3f8" />
+<img width="1587" height="731" alt="1 1r" src="https://github.com/user-attachments/assets/2cded9de-4f92-4cb8-944b-c2195f043b04" />
+<img width="1591" height="730" alt="1 3r" src="https://github.com/user-attachments/assets/1509c94e-9e48-4fbd-a426-54c003f5c3d2" />
+<img width="1581" height="730" alt="2r" src="https://github.com/user-attachments/assets/8686ad42-d554-40fa-986f-5d276df6b6a7" />
+<img width="1586" height="729" alt="3r" src="https://github.com/user-attachments/assets/e394f02d-35f3-4752-9e5a-55d33837419d" />
+<img width="1585" height="731" alt="4r" src="https://github.com/user-attachments/assets/5bede987-14ef-4991-a97f-95b90e2f1d4d" />
+<img width="1584" height="731" alt="4 1r" src="https://github.com/user-attachments/assets/18b5ea32-8e0e-48ef-8fd6-ccd9a2db5af1" />
+<img width="1583" height="732" alt="4 2r" src="https://github.com/user-attachments/assets/68c9727a-0502-48db-980f-0abfa64ac21a" />
 
-Próximamente.
+
